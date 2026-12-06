@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hélio Andrade</title>
+<meta name="description" content="Página pessoal de Hélio Andrade, autor do cod3x.net.">
+<link rel="canonical" href="https://helio-andrade.github.io/">
+<style>
+  :root {
+    --fundo: #eef4fb;
+    --cartao: #ffffff;
+    --borda: #c9dcf2;
+    --azul: #1c5fb0;
+    --azul-escuro: #134684;
+    --texto: #1d2b3a;
+    --suave: #56687c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--fundo);
+    color: var(--texto);
+    font-family: "Roboto Mono", ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", Menlo, monospace;
+    line-height: 1.6;
+  }
+  main {
+    width: 100%;
+    max-width: 560px;
+    padding: 40px 32px;
+    background: var(--cartao);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(28, 95, 176, 0.08);
+    text-align: center;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 2rem;
+    letter-spacing: -0.02em;
+    color: var(--azul-escuro);
+  }
+  h1 span { color: var(--azul); }
+  .prompt {
+    margin: 0 0 20px;
+    font-size: 0.85rem;
+    color: var(--suave);
+  }
+  p { margin: 0 0 28px; }
+  .botao {
+    display: inline-block;
+    padding: 12px 28px;
+    background: var(--azul);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: 8px;
+    transition: background 0.15s ease-out;
+  }
+  .botao:hover, .botao:focus-visible { background: var(--azul-escuro); }
+  .botao:focus-visible { outline: 3px solid var(--borda); outline-offset: 2px; }
+  footer {
+    margin-top: 28px;
+    font-size: 0.8rem;
+    color: var(--suave);
+  }
+  footer a { color: var(--azul); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hélio <span>Andrade</span></h1>
+  <p class="prompt">$ whoami</p>
+  <p>Autor do Cod3x, site de tutoriais de redes, Linux, Windows e programação.</p>
+  <a class="botao" href="https://cod3x.net/bio/">Ver a bio no cod3x.net</a>
+  <footer>
+    <a href="https://cod3x.net/">cod3x.net</a> · <a href="https://github.com/helio-andrade">github.com/helio-andrade</a>
+  </footer>
+</main>
+</body>
+</html>
