@@ -16,8 +16,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=VT323&display=swap">
-<link rel="stylesheet" href="../../posts/estatico/site.css?v=19d51327">
-<script src="../../posts/estatico/site.js?v=19d51327" defer></script>
+<link rel="stylesheet" href="../../posts/estatico/site.css?v=79bba7c0">
+<script src="../../posts/estatico/site.js?v=79bba7c0" defer></script>
 </head>
 <body>
 <a class="pular" href="#conteudo">Ir para o conteúdo</a>
@@ -161,7 +161,7 @@
 <!-- Urvanov Syntax Highlighter v2.9.5 -->
 <figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>sudo apt update
 sudo apt install slapd ldap-utils</code></pre></figure>
-<!-- [Format Time: 0.0000 seconds] -->
+<!-- [Format Time: 0.0001 seconds] -->
 
 <p>A instalação só pede a senha do administrador do diretório, duas vezes (Figura 5). Ele não é um usuário do Linux: é a conta <code>cn=admin,dc=universidade,dc=example</code>.</p>
 <figure class="wp-caption aligncenter cdx-figura" style="width: 600px; max-width: 100%;">
@@ -176,7 +176,7 @@ objectClass: dcObject
 objectClass: organization
 o: universidade.example
 dc: universidade</code></pre></figure>
-<!-- [Format Time: 0.0001 seconds] -->
+<!-- [Format Time: 0.0002 seconds] -->
 
 <p>O <code>-x</code> pede o login simples, <code>-LLL</code> tira os comentários da resposta e <code>-b</code> diz onde começar. Repare que ninguém pediu senha. Guarde esse detalhe, porque vamos voltar a ele.</p>
 <h2 id="criar-pessoas-e-grupos">Criar pessoas e grupos</h2>
@@ -209,7 +209,7 @@ dn: cn=ti,ou=grupos,dc=universidade,dc=example
 objectClass: groupOfNames
 cn: ti
 member: uid=ana,ou=pessoas,dc=universidade,dc=example</code></pre></figure>
-<!-- [Format Time: 0.0004 seconds] -->
+<!-- [Format Time: 0.0006 seconds] -->
 
 <h3 id="um-erro-de-proposito">Um erro de propósito</h3>
 <p>Antes de usá-lo, vale ver o esquema trabalhando. Este outro arquivo tenta criar a Ana sem o sobrenome:</p>
@@ -242,7 +242,7 @@ adding new entry "uid=ana,ou=pessoas,dc=universidade,dc=example"
 adding new entry "uid=bruno,ou=pessoas,dc=universidade,dc=example"
 
 adding new entry "cn=ti,ou=grupos,dc=universidade,dc=example"</code></pre></figure>
-<!-- [Format Time: 0.0003 seconds] -->
+<!-- [Format Time: 0.0002 seconds] -->
 
 <p>A ordem importa: a pasta precisa existir antes da pessoa. O <code>-D</code> informa <strong>quem</strong> está entrando, sempre com o DN, e o <code>-W</code> pede a senha sem mostrá-la.</p>
 <p>As contas ainda não têm senha. Para definir a da Ana (e, do mesmo jeito, a do Bruno):</p>
@@ -263,7 +263,7 @@ adding new entry "cn=ti,ou=grupos,dc=universidade,dc=example"</code></pre></figu
 dn: ou=grupos,dc=universidade,dc=example
 
 dn: ou=pessoas,dc=universidade,dc=example</code></pre></figure>
-<!-- [Format Time: 0.0001 seconds] -->
+<!-- [Format Time: 0.0002 seconds] -->
 
 <p>O <code>dn</code> no fim pede só o nome das entradas. Sem ele, vêm todos os atributos que você pode ler.</p>
 <h3 id="filtros">Filtros</h3>
@@ -284,19 +284,19 @@ uid: bruno
 cn:: QnJ1bm8gQXJhw7pqbw==
 sn:: QXJhw7pqbw==
 mail: bruno@universidade.example</code></pre></figure>
-<!-- [Format Time: 0.0002 seconds] -->
+<!-- [Format Time: 0.0003 seconds] -->
 
 <p>O nome dele parece quebrado, mas não está. Valores com acento saem em Base64, e os dois-pontos dobrados (<code>::</code>) avisam isso. Para ler, decodifique:</p>
 <!-- Urvanov Syntax Highlighter v2.9.5 -->
 <figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>echo QnJ1bm8gQXJhw7pqbw== | base64 -d</code></pre></figure>
-<!-- [Format Time: 0.0000 seconds] -->
+<!-- [Format Time: 0.0001 seconds] -->
 
 <p>A resposta é <code>Bruno Araújo</code>. E em quais grupos a Ana está? O grupo guarda o DN dela, então o filtro também precisa do DN inteiro:</p>
 <!-- Urvanov Syntax Highlighter v2.9.5 -->
 <figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapsearch -x -LLL -b dc=universidade,dc=example \
 &gt;   '(&amp;(objectClass=groupOfNames)(member=uid=ana,ou=pessoas,dc=universidade,dc=example))' dn
 dn: cn=ti,ou=grupos,dc=universidade,dc=example</code></pre></figure>
-<!-- [Format Time: 0.0001 seconds] -->
+<!-- [Format Time: 0.0002 seconds] -->
 
 <h2 id="conferir-uma-senha">Conferir uma senha</h2>
 <p>No LDAP, entrar se chama <strong>bind</strong>: o programa apresenta um DN e uma senha, e o servidor aceita ou recusa. O <code>ldapwhoami</code> faz isso e mostra com que conta você entrou. Testei com a senha certa, com a errada e com o nome curto no lugar do DN:</p>
@@ -311,7 +311,7 @@ aluno@srv-ldap:~$ ldapwhoami -x -D ana -W
 Enter LDAP Password: 
 ldap_bind: Invalid DN syntax (34)
 	additional info: invalid DN</code></pre></figure>
-<!-- [Format Time: 0.0003 seconds] -->
+<!-- [Format Time: 0.0005 seconds] -->
 
 <p>O erro <strong>49</strong> vale tanto para senha errada quanto para conta que não existe. Assim, a resposta não ajuda quem tenta adivinhar logins. Já o <strong>34</strong> avisa que <code>ana</code> sozinho não é um DN.</p>
 <h2 id="a-senha-passa-legivel-na-rede">A senha passa legível na rede</h2>
@@ -326,7 +326,7 @@ ldap_bind: Invalid DN syntax (34)
 18:45:13.712018 IP 127.0.0.1.36674 &gt; 127.0.0.1.389: Flags [P.], seq 1:75, ack 1, win 256, options [nop,nop,TS val 1770636652 ecr 2534523033], length 74
 E..~..@.@............B..E.D...h......r.....
 i..l....0H...`C....-uid=ana,ou=pessoas,dc=universidade,dc=example..laboratorio-ana</code></pre></figure>
-<!-- [Format Time: 0.0003 seconds] -->
+<!-- [Format Time: 0.0006 seconds] -->
 
 <p>Está tudo na última linha: o DN e, logo depois dele, a senha de teste, <code>laboratorio-ana</code>. Quem capturasse o tráfego entre um sistema e o diretório veria o mesmo. É por isso que o padrão recomenda proteger a conexão antes desse tipo de login (HARRISON, 2006).</p>
 <p>Há dois jeitos de proteger (Figura 7):</p>
@@ -348,7 +348,7 @@ openssl req -newkey rsa:3072 -nodes \
 echo "subjectAltName=DNS:srv-ldap.universidade.example" &gt; srv.ext
 openssl x509 -req -in srv.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -days 365 -extfile srv.ext -out srv.crt</code></pre></figure>
-<!-- [Format Time: 0.0003 seconds] -->
+<!-- [Format Time: 0.0005 seconds] -->
 
 <p>Agora, cada arquivo no seu lugar. Além do <code>root</code>, só o grupo do serviço lê a chave, e o sistema passa a confiar na autoridade:</p>
 <!-- Urvanov Syntax Highlighter v2.9.5 -->
@@ -369,7 +369,7 @@ olcTLSCertificateFile: /etc/ldap/srv-ldap.crt
 -
 replace: olcTLSCertificateKeyFile
 olcTLSCertificateKeyFile: /etc/ldap/srv-ldap.key</code></pre></figure>
-<!-- [Format Time: 0.0001 seconds] -->
+<!-- [Format Time: 0.0002 seconds] -->
 
 <p>Para aplicá-la, o <code>-Y EXTERNAL</code> com <code>ldapi:///</code> entra pela conexão local, como <code>root</code>, sem pedir a senha do diretório:</p>
 <!-- Urvanov Syntax Highlighter v2.9.5 -->
@@ -429,7 +429,7 @@ userPassword: trocar</code></pre></figure>
 <figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>ldapadd -x -ZZ -D cn=admin,dc=universidade,dc=example -W -f leitor.ldif
 ldappasswd -x -ZZ -D cn=admin,dc=universidade,dc=example -W \
   -S cn=leitor,ou=servicos,dc=universidade,dc=example</code></pre></figure>
-<!-- [Format Time: 0.0002 seconds] -->
+<!-- [Format Time: 0.0003 seconds] -->
 
 <p>O <code>trocar</code> do arquivo é provisório: o segundo comando põe uma senha forte no lugar dele.</p>
 <p>Agora, as regras de acesso, as <strong>ACL</strong>:</p>
@@ -440,7 +440,7 @@ replace: olcAccess
 olcAccess: to attrs=userPassword by self =xw by anonymous auth by * none
 olcAccess: to attrs=telephoneNumber by self write by users read by * none
 olcAccess: to * by users read by * none</code></pre></figure>
-<!-- [Format Time: 0.0002 seconds] -->
+<!-- [Format Time: 0.0003 seconds] -->
 
 <p>Em português:</p>
 <ol>
@@ -472,7 +472,7 @@ mail: bruno@universidade.example</code></pre></figure>
 changetype: modify
 replace: telephoneNumber
 telephoneNumber: 2002</code></pre></figure>
-<!-- [Format Time: 0.0001 seconds] -->
+<!-- [Format Time: 0.0002 seconds] -->
 
 <!-- Urvanov Syntax Highlighter v2.9.5 -->
 <figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>ldapmodify -x -ZZ -D uid=ana,ou=pessoas,dc=universidade,dc=example -W -f telefone.ldif</code></pre></figure>
@@ -486,7 +486,7 @@ telephoneNumber: 2002</code></pre></figure>
 Enter LDAP Password: 
 dn: uid=bruno,ou=pessoas,dc=universidade,dc=example
 userPassword:: e1NTSEF9…</code></pre></figure>
-<!-- [Format Time: 0.0002 seconds] -->
+<!-- [Format Time: 0.0003 seconds] -->
 
 <p>É o <em>hash</em> da senha do Bruno (cortei o fim), pronto para alguém tentar quebrar com calma. Voltei à ordem certa e conferi com o <code>slapacl</code>, que responde sem precisar da senha de ninguém:</p>
 <!-- Urvanov Syntax Highlighter v2.9.5 -->
@@ -496,7 +496,7 @@ userPassword:: e1NTSEF9…</code></pre></figure>
 authcDN: "uid=ana,ou=pessoas,dc=universidade,dc=example"
 read access to userPassword: DENIED
 read access to mail: ALLOWED</code></pre></figure>
-<!-- [Format Time: 0.0002 seconds] -->
+<!-- [Format Time: 0.0003 seconds] -->
 
 <h2 id="como-um-sistema-confere-a-senha">Como um sistema confere a senha</h2>
 <p>Agora dá para entender o que acontece quando a Ana entra no sistema de chamados. Ela digita <code>ana</code>, e não o DN. Quem descobre o DN é o sistema (Figura 9).</p>
@@ -512,7 +512,7 @@ dn: uid=ana,ou=pessoas,dc=universidade,dc=example
 aluno@srv-ldap:~$ ldapwhoami -x -ZZ -D uid=ana,ou=pessoas,dc=universidade,dc=example -W
 Enter LDAP Password: 
 dn:uid=ana,ou=pessoas,dc=universidade,dc=example</code></pre></figure>
-<!-- [Format Time: 0.0003 seconds] -->
+<!-- [Format Time: 0.0005 seconds] -->
 
 <p>O sistema não lê a senha guardada no diretório. Só pergunta se a que a Ana digitou funciona. Mesmo assim, a senha passa por ele, e aí está a diferença para o <a href="https://cod3x.net/single-sign-on-sso/">SSO</a>: no <a class="cdx-termo" href="https://cod3x.net/glossario/sso/" data-def="Modo de acesso em que a pessoa faz login uma vez, num lugar só, e entra nos outros sistemas sem digitar a senha de novo." data-termo="sso">SSO</a>, ela vai apenas para o <a class="cdx-termo" href="https://cod3x.net/glossario/provedor-de-identidade/" data-def="Serviço que guarda as contas, confere a senha e o segundo fator e atesta para outros sistemas quem é a pessoa. Exemplos: Keycloak, authentik, Microsoft Entra ID e Okta." data-termo="provedor-de-identidade">provedor de identidade</a>, e a pessoa não a digita de novo em cada sistema. Com LDAP, a senha é a mesma em todo lugar, mas cada sistema a pede.</p>
 <h3 id="a-tela-do-comeco-preenchida">A tela do começo, preenchida</h3>
@@ -639,7 +639,7 @@ sudo install -d -o openldap -g openldap -m 700 /var/lib/ldap
 sudo slapadd -F /etc/ldap/slapd.d -n 1 -l /root/ldap-dados.ldif
 sudo chown -R openldap:openldap /var/lib/ldap
 sudo systemctl start slapd</code></pre></figure>
-<!-- [Format Time: 0.0002 seconds] -->
+<!-- [Format Time: 0.0004 seconds] -->
 
 <p>Dois tropeços meus, para você evitar:</p>
 <ul>
