@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robocopy: copiar, espelhar e mover pastas no Windows – Hélio Andrade</title>
+<meta name="description" content="Robocopy na prática: /E, /MIR com /L antes, /MOV, filtros, log, arquivos em uso, junções e o código de saída num script do PowerShell.">
+<link rel="canonical" href="https://cod3x.net/robocopy/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Robocopy: copiar, espelhar e mover pastas no Windows">
+<meta property="og:description" content="Robocopy na prática: /E, /MIR com /L antes, /MOV, filtros, log, arquivos em uso, junções e o código de saída num script do PowerShell.">
+<meta property="og:url" content="https://helio-andrade.github.io/posts/robocopy/">
+<meta property="og:image" content="https://helio-andrade.github.io/posts/robocopy/img/robocopy-opcoes-bce693.webp">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<script>try{if(localStorage.getItem('tema')==='claro')document.documentElement.dataset.tema='claro'}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=VT323&display=swap">
+<link rel="stylesheet" href="../../posts/estatico/site.css?v=e8d1ed81">
+<script src="../../posts/estatico/site.js?v=e8d1ed81" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="topo"><div class="topo-in"><a class="marca" href="../../">Hélio Andrade</a><nav><a href="../../posts/">Posts</a><a href="https://cod3x.net/">cod3x.net</a><button type="button" id="tema">Tema claro</button></nav></div></header>
+<main id="conteudo">
+<article>
+<h1>Robocopy: copiar, espelhar e mover pastas no Windows</h1>
+<p class="dados"><time datetime="2026-12-17">17 dez. 2026</time> · <a href="https://cod3x.net/robocopy/">versão original no cod3x.net</a></p>
+<details class="indice"><summary>Neste post</summary><ol><li><a href="#a-sintaxe">A sintaxe</a></li><li><a href="#a-primeira-copia-com-e">A primeira cópia, com /E</a></li><li><a href="#rodar-de-novo-copia-so-o-que-mudou">Rodar de novo copia só o que mudou</a></li><li><a href="#mir-espelha-e-l-mostra-antes-o-que-vai-acontecer">/MIR espelha, e /L mostra antes o que vai acontecer</a></li><li><a href="#mov-e-move-copiar-e-apagar-da-origem">/MOV e /MOVE: copiar e apagar da origem</a></li><li><a href="#filtros-varias-copias-ao-mesmo-tempo-e-log">Filtros, várias cópias ao mesmo tempo e log</a></li><li><a href="#arquivo-em-uso-r-e-w">Arquivo em uso: /R e /W</a></li><li><a href="#juncoes-no-meio-da-arvore-xj">Junções no meio da árvore: /XJ</a></li><li><a href="#o-codigo-de-saida-e-o-uso-em-scripts">O código de saída e o uso em scripts</a></li><li><a href="#as-opcoes-mais-usadas">As opções mais usadas</a></li><li><a href="#referencias">Referências</a></li></ol></details>
+<div class="prosa">
+<div class="tdb-block-inner td-fix-index"><p>Arrastar uma pasta no Explorador de Arquivos resolve uma cópia pequena. Para milhares de arquivos, uma cópia que precisa ser repetida toda noite ou uma pasta que vai mudar de disco, o Windows traz o <code>robocopy</code> (<em>Robust File Copy</em>). Na segunda vez, ele copia só o que mudou, tenta de novo quando um arquivo está em uso, preserva as datas, grava um log e devolve um código que um script consegue testar. Com uma opção errada, ele também pode apagar o conteúdo de uma pasta inteira (Figura 1).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 1</strong> – O que as opções /E, /MIR e /MOV fazem</div>
+<p><a href="img/robocopy-opcoes-bce693.webp"><img width="1392" height="1122" src="img/robocopy-opcoes-bce693.webp" alt="Três linhas comparando origem e destino: com /E o arquivo novo é copiado e o antigo fica no destino; com /MIR o antigo é apagado do destino; com /MOV e o filtro *.pdf os PDFs saem da origem e o rascunho fica."></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p><span id="more-23690"></span></p>
+<div class="cdx-obj"><div class="cdx-obj-tit"><span>Objetivos de aprendizagem</span></div><p class="cdx-obj-sub">Ao final deste post, você vai saber:</p><ul>
+<li>qual é a sintaxe do robocopy e o que o resumo do fim de cada cópia informa;</li>
+<li>copiar uma pasta e repetir a cópia levando só o que mudou;</li>
+<li>espelhar uma pasta com /MIR sem apagar o que não devia, conferindo antes com /L;</li>
+<li>mover arquivos, filtrar o que entra na cópia e gravar um log;</li>
+<li>lidar com arquivos em uso e com junções no meio da árvore de pastas;</li>
+<li>interpretar o código de saída e usá-lo num script do PowerShell.</li>
+</ul></div>
+<div class="cdx-dica cdx-dica--nota"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">Onde os testes foram feitos</strong>Tudo foi feito no Windows 10 Pro (compilação 19041), instalado em inglês, numa pasta de testes <code>C:\lab</code>, pelo Prompt de Comando e pelo PowerShell, sem abrir como administrador. Num Windows em português, os cabeçalhos do resumo aparecem traduzidos; as opções e os códigos de saída são os mesmos. Faça os seus testes também numa pasta própria: o <code>/MIR</code> apaga arquivos sem passar pela Lixeira.</div></div>
+<h2 id="a-sintaxe">A sintaxe</h2>
+<p>O robocopy trabalha com pastas, não com arquivos soltos. A forma geral é a origem, o destino, opcionalmente os arquivos que entram (o padrão é <code>*.*</code>) e as opções:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Sintaxe do robocopy</figcaption><pre tabindex="0"><code>robocopy &lt;origem&gt; &lt;destino&gt; [&lt;arquivos&gt; ...] [&lt;opções&gt;]</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>Se o destino não existir, ele é criado. Caminhos com espaço vão entre aspas, e aqui está a primeira pegadinha: a barra invertida no fim de um caminho entre aspas, como em <code>"C:\lab\pasta com espaco\"</code>, é lida como escape da aspa, e o robocopy junta a origem e o destino num caminho só:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: barra no fim do caminho entre aspas</figcaption><pre tabindex="0"><code>robocopy "C:\lab\pasta com espaco\" "C:\lab\destino espaco" /E</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída (trecho)</figcaption><pre tabindex="0"><code>  Started : quinta-feira, 17 de dezembro de 2026 08:12:06
+   Source : C:\lab\pasta com espaco" C:\lab\destino\
+     Dest : C:\lab\espaco \E\
+
+    Files : *.*
+
+  Options : *.* /DCOPY:DA /COPY:DAT /R:1000000 /W:30
+
+------------------------------------------------------------------------------
+
+2026/12/17 08:12:06 ERROR 123 (0x0000007B) Accessing Source Directory C:\lab\pasta com espaco" C:\lab\destino\
+The filename, directory name, or volume label syntax is incorrect.</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>O código de saída foi 16, erro grave, e nada foi copiado. A correção é tirar a barra do fim: <code>robocopy "C:\lab\pasta com espaco" "C:\lab\destino espaco" /E</code>.</p>
+<h2 id="a-primeira-copia-com-e">A primeira cópia, com /E</h2>
+<p>A pasta de testes <code>C:\lab\origem</code> tem quatro arquivos em três níveis e uma subpasta vazia. A opção <code>/E</code> copia todas as subpastas, inclusive as vazias (a <code>/S</code> pula as vazias). Logo depois, <code>echo %errorlevel%</code> mostra o <a class="cdx-termo" href="https://cod3x.net/glossario/codigo-de-saida/" data-def="Número de 0 a 255 que um processo devolve ao terminar: 0 quer dizer que deu certo, e qualquer outro valor, que algo falhou; quando o processo é morto por um sinal, o shell e o Docker mostram 128 mais o número do sinal." data-termo="codigo-de-saida">código de saída</a>:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: primeira cópia</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\copia /E
+echo %errorlevel%</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída</figcaption><pre tabindex="0"><code>-------------------------------------------------------------------------------
+   ROBOCOPY     ::     Robust File Copy for Windows
+-------------------------------------------------------------------------------
+
+  Started : quinta-feira, 17 de dezembro de 2026 08:03:47
+   Source : C:\lab\origem\
+     Dest : C:\lab\copia\
+
+    Files : *.*
+
+  Options : *.* /S /E /DCOPY:DA /COPY:DAT /R:1000000 /W:30
+
+------------------------------------------------------------------------------
+
+	  New Dir          1	C:\lab\origem\
+	    New File  		      30	leia-me.txt100%
+	  New Dir          1	C:\lab\origem\docs\
+	    New File  		    1802	contrato.txt100%
+	  New Dir          1	C:\lab\origem\docs\fotos\
+	    New File  		       8	logo.txt100%
+	  New Dir          1	C:\lab\origem\planilhas\
+	    New File  		      20	caixa-2026.csv100%
+	  New Dir          0	C:\lab\origem\vazia\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         5         5         0         0         0         0
+   Files :         4         4         0         0         0         0
+   Bytes :     1.8 k     1.8 k         0         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:03:47
+
+1</code></pre></figure>
+<!-- [Format Time: 0.0009 seconds] -->
+
+<p>A saída tem três partes. O cabeçalho repete a origem, o destino e as opções em vigor, incluindo as que não foram digitadas: <code>/COPY:DAT</code> (dados, atributos e datas dos arquivos), <code>/DCOPY:DA</code> (dados e atributos das pastas) e <code>/R:1000000 /W:30</code>, que voltam mais adiante. No meio, uma linha por pasta e por arquivo, com o que foi feito: <code>New Dir</code>, <code>New File</code> e, nas próximas cópias, <code>Newer</code> e <code>*EXTRA File</code>. No fim, o resumo conta pastas, arquivos e bytes em seis colunas: <strong>Total</strong> (o que há na origem), <strong>Copied</strong> (copiados), <strong>Skipped</strong> (já iguais no destino, pulados), <strong>Mismatch</strong> (divergências, como um arquivo na origem com o mesmo nome de uma pasta no destino), <strong>FAILED</strong> (falharam) e <strong>Extras</strong> (existem só no destino). O código 1 quer dizer que arquivos foram copiados sem erro.</p>
+<h2 id="rodar-de-novo-copia-so-o-que-mudou">Rodar de novo copia só o que mudou</h2>
+<p>A mesma linha, rodada outra vez sem nenhuma mudança na origem, não copia nada. A opção <code>/NJH</code> omite o cabeçalho, para encurtar a saída:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: segunda cópia</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\copia /E /NJH</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída</figcaption><pre tabindex="0"><code>	                   1	C:\lab\origem\
+	                   1	C:\lab\origem\docs\
+	                   1	C:\lab\origem\docs\fotos\
+	                   1	C:\lab\origem\planilhas\
+	                   0	C:\lab\origem\vazia\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         5         0         5         0         0         0
+   Files :         4         0         4         0         0         0
+   Bytes :     1.8 k         0     1.8 k         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:04:05
+
+0</code></pre></figure>
+<!-- [Format Time: 0.0004 seconds] -->
+
+<p>Todos os arquivos foram pulados e o código foi 0. Para decidir, o robocopy compara o tamanho e a data de modificação de cada arquivo. Depois de acrescentar uma linha ao <code>leia-me.txt</code> e criar o <code>planilhas\novo.txt</code>, a terceira execução copiou só os dois:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída da terceira cópia</figcaption><pre tabindex="0"><code>	                   1	C:\lab\origem\
+	    Newer     		      41	leia-me.txt100%
+	                   1	C:\lab\origem\docs\
+	                   1	C:\lab\origem\docs\fotos\
+	                   2	C:\lab\origem\planilhas\
+	    New File  		       3	novo.txt100%
+	                   0	C:\lab\origem\vazia\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         5         0         5         0         0         0
+   Files :         5         2         3         0         0         0
+   Bytes :     1.8 k        44     1.7 k         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:04:05
+
+1</code></pre></figure>
+<!-- [Format Time: 0.0005 seconds] -->
+
+<p>O <code>Newer</code> marca um arquivo que existe no destino, mas é mais novo na origem. É essa comparação que torna o robocopy bom para cópias repetidas: na primeira noite ele copia tudo; nas seguintes, só a diferença.</p>
+<h2 id="mir-espelha-e-l-mostra-antes-o-que-vai-acontecer">/MIR espelha, e /L mostra antes o que vai acontecer</h2>
+<p>O <code>/E</code> só acrescenta e atualiza. Se um arquivo for apagado na origem, a cópia antiga continua no destino. O <code>/MIR</code> (<em>mirror</em>, espelho) equivale a <code>/E</code> mais <code>/PURGE</code>: além de copiar, apaga do destino tudo o que não existe mais na origem. Para ver o efeito sem arriscar nada, acrescenta-se <code>/L</code>, que só lista o que seria feito. Com o <code>docs\fotos\logo.txt</code> apagado da origem:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: simular o espelho</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\copia /MIR /L /NJH</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída</figcaption><pre tabindex="0"><code>	                   1	C:\lab\origem\
+	                   1	C:\lab\origem\docs\
+	                   0	C:\lab\origem\docs\fotos\
+	  *EXTRA File 		       8	logo.txt
+	                   2	C:\lab\origem\planilhas\
+	                   0	C:\lab\origem\vazia\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         5         0         5         0         0         0
+   Files :         4         0         4         0         0         1
+   Bytes :     1.8 k         0     1.8 k         0         0         8
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:04:05
+
+2</code></pre></figure>
+<!-- [Format Time: 0.0004 seconds] -->
+
+<p>A linha <code>*EXTRA File</code> mostra o arquivo que o espelho apagaria, e o código 2 indica que há extras no destino. Sem o <code>/L</code>, a saída é a mesma, mas o <code>logo.txt</code> é apagado da cópia de verdade. Uma nova simulação em seguida, com <code>/NJS</code> para omitir o resumo, confirma que origem e destino ficaram iguais:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: espelhar e conferir</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\copia /MIR /NJH /NP
+robocopy C:\lab\origem C:\lab\copia /MIR /L /NJH /NJS</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída da conferência</figcaption><pre tabindex="0"><code>	                   1	C:\lab\origem\
+	                   1	C:\lab\origem\docs\
+	                   0	C:\lab\origem\docs\fotos\
+	                   2	C:\lab\origem\planilhas\
+	                   0	C:\lab\origem\vazia\
+
+0</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>O perigo do <code>/MIR</code> aparece quando o destino está errado. Na simulação abaixo, a pasta digitada como destino era <code>C:\lab\fotos-familia</code>, que não tem nada a ver com a origem:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: destino errado, só simulado</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\fotos-familia /MIR /L /NJH</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída</figcaption><pre tabindex="0"><code>	                   1	C:\lab\origem\
+	  *EXTRA File 		       2	natal-2025.jpg
+	  *EXTRA File 		       2	praia.jpg
+	    New File  		      41	leia-me.txt
+	  New Dir          1	C:\lab\origem\docs\
+	    New File  		    1802	contrato.txt
+	  New Dir          0	C:\lab\origem\docs\fotos\
+	  New Dir          2	C:\lab\origem\planilhas\
+	    New File  		      20	caixa-2026.csv
+	    New File  		       3	novo.txt
+	  New Dir          0	C:\lab\origem\vazia\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         5         4         1         0         0         0
+   Files :         4         4         0         0         0         2
+   Bytes :     1.8 k     1.8 k         0         0         0         4
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:04:12</code></pre></figure>
+<!-- [Format Time: 0.0005 seconds] -->
+
+<p>As duas fotos aparecem como <code>*EXTRA File</code>: sem o <code>/L</code>, seriam apagadas, sem passar pela Lixeira, para o destino ficar igual à origem. Daí a regra: antes de um <code>/MIR</code> novo, rode a mesma linha com <code>/L</code> e leia as linhas <code>*EXTRA</code>. O mesmo cuidado com comandos que apagam aparece em <a href="https://cod3x.net/scripts-bat-windows/">Scripts .bat no Windows</a>.</p>
+<div class="cdx-dica cdx-dica--atencao"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">Espelho não é backup</strong>Um arquivo apagado ou estragado na origem é apagado ou estragado também no espelho, na próxima execução. O <code>/MIR</code> serve para manter uma cópia atualizada; para voltar no tempo, é preciso guardar versões, como explicam <a href="https://cod3x.net/backup-rpo-rto/">Backup, RPO e RTO</a> e <a href="https://cod3x.net/storage-e-backup/">Storage e backup</a>.</div></div>
+<h2 id="mov-e-move-copiar-e-apagar-da-origem">/MOV e /MOVE: copiar e apagar da origem</h2>
+<p>O <code>/MOV</code> apaga cada arquivo da origem depois de copiá-lo; o <code>/MOVE</code> faz o mesmo e também remove as pastas que ficarem vazias. Combinado com um filtro de arquivos, serve para tirar de uma pasta de entrada só o que interessa. Aqui, só os PDFs vão para <code>C:\lab\arquivo</code>:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: mover só os PDFs</figcaption><pre tabindex="0"><code>robocopy C:\lab\entrada C:\lab\arquivo *.pdf /MOV /NJH /NP
+dir /B C:\lab\entrada
+dir /B C:\lab\arquivo</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída</figcaption><pre tabindex="0"><code>	  New Dir          2	C:\lab\entrada\
+	    New File  		       2	nota-001.pdf
+	    New File  		       2	nota-002.pdf
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         1         1         0         0         0         0
+   Files :         2         2         0         0         0         0
+   Bytes :         4         4         0         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:04:33
+
+
+rascunho.txt
+nota-001.pdf
+nota-002.pdf</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<p>O <code>rascunho.txt</code> ficou na entrada, porque não combinava com <code>*.pdf</code>.</p>
+<h2 id="filtros-varias-copias-ao-mesmo-tempo-e-log">Filtros, várias cópias ao mesmo tempo e log</h2>
+<p>O <code>/XF</code> exclui arquivos e o <code>/XD</code> exclui pastas, por nome ou curinga. O <code>/MT</code> copia vários arquivos em paralelo (8 por padrão, até 128), o que ajuda com muitos arquivos pequenos e em cópias pela rede. O <code>/LOG</code> grava a saída num arquivo em vez da tela (<code>/LOG+</code> acrescenta ao fim, em vez de sobrescrever), e o <code>/NP</code> tira o percentual de progresso, que só polui o log:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: espelho sem planilhas e sem a pasta vazia, com log</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\bkp /MIR /XJ /XD vazia /XF *.csv /MT:8 /NP /LOG:C:\lab\bkp.log
+type C:\lab\bkp.log</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Conteúdo do C:\lab\bkp.log</figcaption><pre tabindex="0"><code>-------------------------------------------------------------------------------
+   ROBOCOPY     ::     Robust File Copy for Windows
+-------------------------------------------------------------------------------
+
+  Started : quinta-feira, 17 de dezembro de 2026 08:04:33
+   Source : C:\lab\origem\
+     Dest : C:\lab\bkp\
+
+    Files : *.*
+
+Exc Files : *.csv
+
+ Exc Dirs : vazia
+
+  Options : *.* /S /E /DCOPY:DA /COPY:DAT /PURGE /MIR /NP /XJ /MT:8 /R:1000000 /W:30
+
+------------------------------------------------------------------------------
+
+	    New File  		      41	C:\lab\origem\leia-me.txt
+	    New File  		       3	C:\lab\origem\planilhas\novo.txt
+	    New File  		    1802	C:\lab\origem\docs\contrato.txt
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         6         4         2         0         0         0
+   Files :         4         3         1         0         0         0
+   Bytes :     1.8 k     1.8 k        30         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:04:33</code></pre></figure>
+<!-- [Format Time: 0.0008 seconds] -->
+
+<p>Com o log, a tela mostra só a linha <code>Log File : C:\lab\bkp.log</code>. O cabeçalho registra as exclusões (<code>Exc Files</code> e <code>Exc Dirs</code>), e o arquivo <code>.csv</code> aparece como pulado no resumo. Com <code>/MT</code>, as linhas dos arquivos saem com o caminho completo e na ordem em que cada cópia termina. Para ver o andamento na tela e gravar o log ao mesmo tempo, acrescente <code>/TEE</code>.</p>
+<h2 id="arquivo-em-uso-r-e-w">Arquivo em uso: /R e /W</h2>
+<p>Quando um arquivo está aberto por outro programa sem permitir leitura, a cópia falha, e o robocopy espera e tenta de novo. O padrão é <code>/R:1000000 /W:30</code>: um milhão de tentativas com 30 segundos entre elas, o que pode prender a cópia por quase um ano num único arquivo. Em cópias agendadas, use números pequenos. No teste, a planilha <code>caixa-2026.csv</code> foi alterada e deixada aberta com bloqueio exclusivo:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: duas novas tentativas, 1 segundo entre elas</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\copia /E /XJ /R:2 /W:1 /NJH /NP</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída</figcaption><pre tabindex="0"><code>	                   1	C:\lab\origem\
+	                   1	C:\lab\origem\docs\
+	                   0	C:\lab\origem\docs\fotos\
+	                   2	C:\lab\origem\planilhas\
+	    Newer     		      30	caixa-2026.csv
+2026/12/17 08:04:26 ERROR 32 (0x00000020) Copying File C:\lab\origem\planilhas\caixa-2026.csv
+The process cannot access the file because it is being used by another process.
+Waiting 1 seconds... Retrying...
+	    Newer     		      30	caixa-2026.csv
+2026/12/17 08:04:27 ERROR 32 (0x00000020) Copying File C:\lab\origem\planilhas\caixa-2026.csv
+The process cannot access the file because it is being used by another process.
+Waiting 1 seconds... Retrying...
+	    Newer     		      30	caixa-2026.csv
+2026/12/17 08:04:28 ERROR 32 (0x00000020) Copying File C:\lab\origem\planilhas\caixa-2026.csv
+The process cannot access the file because it is being used by another process.
+
+ERROR: RETRY LIMIT EXCEEDED.
+
+	                   0	C:\lab\origem\vazia\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         6         0         6         0         0         0
+   Files :         4         0         3         0         1         0
+   Bytes :     1.8 k         0     1.8 k         0        30         0
+   Times :   0:00:02   0:00:00                       0:00:02   0:00:00
+   Ended : quinta-feira, 17 de dezembro de 2026 08:04:28
+
+8</code></pre></figure>
+<!-- [Format Time: 0.0008 seconds] -->
+
+<p>O erro 32 é o código do Windows para arquivo em uso por outro processo. Depois da terceira tentativa, o robocopy desistiu daquele arquivo, seguiu com o resto e terminou com o código 8. Com a planilha fechada, a mesma linha copiou o arquivo e devolveu 1. Arquivos que ficam sempre abertos, como bancos de dados e caixas de correio, pedem a ferramenta de backup do próprio programa.</p>
+<h2 id="juncoes-no-meio-da-arvore-xj">Junções no meio da árvore: /XJ</h2>
+<p>Uma <a href="https://cod3x.net/juncoes-windows-mklink/">junção</a> é uma pasta que, na verdade, aponta para outra. Por padrão, o robocopy entra nela e copia o conteúdo do alvo como se fosse uma pasta comum. Na origem de teste, <code>atalho-externo</code> é uma junção para <code>C:\lab\externo</code>:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: a mesma origem, sem e com /XJ</figcaption><pre tabindex="0"><code>robocopy C:\lab\origem C:\lab\copia-sem-xj /E /NJH /NJS /NP
+robocopy C:\lab\origem C:\lab\copia-com-xj /E /XJ /NJH /NJS /NP</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída sem /XJ</figcaption><pre tabindex="0"><code>	  New Dir          1	C:\lab\origem\
+	    New File  		      41	leia-me.txt
+	  New Dir          0	C:\lab\origem\atalho-externo\
+	  New Dir          1	C:\lab\origem\atalho-externo\manuais\
+	    New File  		       2	impressora.pdf
+	  New Dir          1	C:\lab\origem\docs\
+	    New File  		    1802	contrato.txt
+	  New Dir          0	C:\lab\origem\docs\fotos\
+	  New Dir          2	C:\lab\origem\planilhas\
+	    New File  		      20	caixa-2026.csv
+	    New File  		       3	novo.txt
+	  New Dir          0	C:\lab\origem\vazia\</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída com /XJ</figcaption><pre tabindex="0"><code>	  New Dir          1	C:\lab\origem\
+	    New File  		      41	leia-me.txt
+	  New Dir          1	C:\lab\origem\docs\
+	    New File  		    1802	contrato.txt
+	  New Dir          0	C:\lab\origem\docs\fotos\
+	  New Dir          2	C:\lab\origem\planilhas\
+	    New File  		      20	caixa-2026.csv
+	    New File  		       3	novo.txt
+	  New Dir          0	C:\lab\origem\vazia\</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>Sem <code>/XJ</code>, o <code>manuais\impressora.pdf</code> foi copiado como se morasse dentro da origem, e o destino ficou com uma pasta comum no lugar da junção. Isso duplica dados e, pior, entra em laço quando a junção aponta para uma pasta acima dela. Na pasta <code>C:\lab\laco</code>, a junção <code>sub\volta</code> aponta para o próprio <code>C:\lab\laco</code>; com <code>/L</code> e <code>/LEV:5</code> (só cinco níveis), dá para ver o laço sem copiar nada:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Prompt de Comando: junção que aponta para cima</figcaption><pre tabindex="0"><code>robocopy C:\lab\laco C:\lab\laco-copia /E /L /LEV:5 /NJH /NJS
+robocopy C:\lab\laco C:\lab\laco-copia /E /XJ /L /NJH /NJS</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída sem /XJ</figcaption><pre tabindex="0"><code>	  New Dir          0	C:\lab\laco\
+	  New Dir          1	C:\lab\laco\sub\
+	    New File  		       2	a.txt
+	  New Dir          0	C:\lab\laco\sub\volta\
+	  New Dir          1	C:\lab\laco\sub\volta\sub\
+	    New File  		       2	a.txt
+	  New Dir          0	C:\lab\laco\sub\volta\sub\volta\</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída com /XJ</figcaption><pre tabindex="0"><code>	  New Dir          0	C:\lab\laco\
+	  New Dir          1	C:\lab\laco\sub\
+	    New File  		       2	a.txt</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>Sem o limite de níveis, o caminho cresceria <code>volta\sub\volta\sub...</code> a cada volta. O <code>/XJ</code> pula junções e <a class="cdx-termo" href="https://cod3x.net/glossario/link-simbolico/" data-def="Arquivo especial que guarda o caminho de outro arquivo ou pasta. Quem o abre é levado ao destino, que pode estar em outro disco ou na rede. Se o destino for apagado ou movido, o link fica quebrado." data-termo="link-simbolico">links simbólicos</a>; o <code>/SJ</code>, ao contrário, recria a junção no destino como junção. Copiar perfis de usuário ou pastas de programas sem <code>/XJ</code> é pedir para cair nesse laço, porque o Windows usa junções nessas pastas.</p>
+<h2 id="o-codigo-de-saida-e-o-uso-em-scripts">O código de saída e o uso em scripts</h2>
+<p>O código de saída do robocopy não segue a regra de “0 é sucesso, o resto é erro”. Cada situação soma um valor, e o resultado vai de 0 a 16 (Figura 2).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 2</strong> – Os valores que compõem o código de saída</div>
+<p><a href="img/robocopy-codigos-68d0a7.webp"><img loading="lazy" width="1392" height="858" src="img/robocopy-codigos-68d0a7.webp" alt="Os valores 1, 2 e 4 indicam sucesso e os valores 8 e 16 indicam falha; exemplos: 0, 1, 3 igual a 2 mais 1 e 9 igual a 8 mais 1."></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026), com base em Microsoft (2026).</figcaption></figure>
+<p>Os testes deste post passaram por quase todos: 0 na cópia sem mudanças, 1 nas cópias com arquivos novos, 2 no espelho que encontrou extras, 3 na simulação com o destino errado (copiaria e apagaria), 8 com o arquivo em uso e 16 com a barra antes da aspa. Num script, a regra é tratar como falha só o que for 8 ou mais. O script abaixo, salvo como <code>C:\lab\copia-diaria.ps1</code>, faz isso no PowerShell:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>PowerShell: C:\lab\copia-diaria.ps1</figcaption><pre tabindex="0"><code>$origem  = 'C:\lab\origem'
+$destino = 'C:\lab\bkp-diario'
+$log     = 'C:\lab\bkp-diario.log'
+
+robocopy $origem $destino /MIR /XJ /R:2 /W:5 /NP /LOG+:$log
+$codigo = $LASTEXITCODE
+
+if ($codigo -ge 8) {
+    Write-Host "Falha na copia (codigo $codigo). Veja $log"
+    exit $codigo
+}
+Write-Host "Copia concluida (codigo $codigo)"
+exit 0</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>O script foi rodado três vezes com <code>powershell -NoProfile -ExecutionPolicy Bypass -File C:\lab\copia-diaria.ps1</code> (o <code>-ExecutionPolicy Bypass</code> vale só para essa execução, porque o Windows bloqueia scripts por padrão). Na primeira, houve cópia; na segunda, nada a fazer; antes da terceira, dois arquivos foram alterados e o <code>leia-me.txt</code> ficou aberto com bloqueio:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída das três execuções</figcaption><pre tabindex="0"><code> Log File : C:\lab\bkp-diario.log
+Copia concluida (codigo 1)
+
+ Log File : C:\lab\bkp-diario.log
+Copia concluida (codigo 0)
+
+ Log File : C:\lab\bkp-diario.log
+Falha na copia (codigo 9). Veja C:\lab\bkp-diario.log</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>O 9 é 8 mais 1: um arquivo foi copiado e outro falhou. O log, gravado com <code>/LOG+</code>, acumula as três execuções; o trecho da última mostra o motivo:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Trecho do C:\lab\bkp-diario.log</figcaption><pre tabindex="0"><code>2026/12/17 08:05:21 ERROR 32 (0x00000020) Copying File C:\lab\origem\leia-me.txt
+2026/12/17 08:05:27 ERROR 32 (0x00000020) Copying File C:\lab\origem\leia-me.txt
+2026/12/17 08:05:32 ERROR 32 (0x00000020) Copying File C:\lab\origem\leia-me.txt
+ERROR: RETRY LIMIT EXCEEDED.
+   Files :         4         1         2         0         1         0</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<p>Para rodar todo dia, o script vai para o Agendador de Tarefas, chamado com <code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\lab\copia-diaria.ps1</code>. Um exemplo completo, com uma pasta por dia da semana num servidor de escritório, está em <a href="https://cod3x.net/escritorio-windows-11-backup-problemas-comuns/">Rede de escritório no Windows 11: backup e problemas comuns</a>. Quem prefere uma janela a uma linha de comando encontra o mesmo espelhamento em <a href="https://cod3x.net/synctoy/">SyncToy</a>.</p>
+<p>As opções que copiam permissões, dono e auditoria pedem privilégios. Num Prompt de Comando comum, o <code>/COPYALL</code> nem começa:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Saída de robocopy C:\lab\origem C:\lab\copia-all /E /XJ /COPYALL /NJH /NJS /NP (trecho)</figcaption><pre tabindex="0"><code>ERROR : You do not have the Manage Auditing user right.
+*****  You need this to copy auditing information (/COPY:U or /COPYALL).</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>O código foi 16. Para migrar um servidor de arquivos com as permissões, abra o Prompt de Comando como administrador.</p>
+<h2 id="as-opcoes-mais-usadas">As opções mais usadas</h2>
+<p>O robocopy tem mais de 80 opções. As do Quadro 1 cobrem quase todas as cópias do dia a dia.</p>
+<div class="cdx-abnt cdx-abnt-quadro">
+<div class="cdx-abnt-titulo"><strong>Quadro 1</strong> – Opções mais usadas do robocopy</div>
+<div class="cdx-tabela"><div class="cdx-tabela-rolagem"><table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/S</code> e <code>/E</code></td>
+<td>Copiam as subpastas; <code>/S</code> pula as vazias, <code>/E</code> inclui as vazias.</td>
+</tr>
+<tr>
+<td><code>/MIR</code></td>
+<td>Espelha: <code>/E</code> mais <code>/PURGE</code>, que apaga do destino o que não existe na origem.</td>
+</tr>
+<tr>
+<td><code>/MOV</code> e <code>/MOVE</code></td>
+<td>Apagam da origem depois de copiar; <code>/MOVE</code> remove também as pastas.</td>
+</tr>
+<tr>
+<td><code>/L</code></td>
+<td>Só lista o que seria feito, sem copiar nem apagar nada.</td>
+</tr>
+<tr>
+<td><code>/XJ</code> e <code>/SJ</code></td>
+<td><code>/XJ</code> pula junções e links simbólicos; <code>/SJ</code> copia a junção como junção.</td>
+</tr>
+<tr>
+<td><code>/XF</code> e <code>/XD</code></td>
+<td>Excluem arquivos e pastas por nome ou curinga.</td>
+</tr>
+<tr>
+<td><code>/R:n</code> e <code>/W:n</code></td>
+<td>Número de novas tentativas e espera entre elas, em segundos (padrão: 1 milhão e 30).</td>
+</tr>
+<tr>
+<td><code>/MT:n</code></td>
+<td>Copia n arquivos em paralelo (padrão 8, de 1 a 128).</td>
+</tr>
+<tr>
+<td><code>/COPY:DAT</code> e <code>/DCOPY:T</code></td>
+<td>O que copiar dos arquivos (Dados, Atributos, Tempo) e das pastas; <code>/COPYALL</code> inclui permissões, dono e auditoria e exige administrador.</td>
+</tr>
+<tr>
+<td><code>/Z</code> e <code>/B</code></td>
+<td><code>/Z</code> retoma arquivos grandes de onde pararam; <code>/B</code> usa o modo de backup, que lê arquivos sem permissão (exige administrador).</td>
+</tr>
+<tr>
+<td><code>/LOG:arq</code> e <code>/LOG+:arq</code></td>
+<td>Gravam a saída num arquivo; o <code>+</code> acrescenta em vez de sobrescrever.</td>
+</tr>
+<tr>
+<td><code>/NP</code>, <code>/NJH</code>, <code>/NJS</code> e <code>/TEE</code></td>
+<td>Sem percentual, sem cabeçalho, sem resumo; <code>/TEE</code> mostra na tela e grava no log.</td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="cdx-abnt-fonte"><strong>Fonte:</strong> elaborado pelo autor (2026), com base em Microsoft (2025).</div>
+</div>
+<div class="cdx-dica cdx-dica--anotacao"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">Resumo</strong>
+<ul>
+<li>O robocopy copia pastas e, nas execuções seguintes, só o que mudou, comparando tamanho e data.</li>
+<li><code>/E</code> só acrescenta; <code>/MIR</code> também apaga do destino o que sumiu da origem, sem passar pela Lixeira.</li>
+<li>Antes de um <code>/MIR</code> novo, rode a mesma linha com <code>/L</code> e leia as linhas *EXTRA.</li>
+<li>Não termine um caminho entre aspas com barra invertida: a aspa vira parte do caminho.</li>
+<li>Troque o padrão de um milhão de tentativas por <code>/R:2 /W:5</code> ou parecido.</li>
+<li>Use <code>/XJ</code> ao copiar pastas com junções, como perfis de usuário.</li>
+<li>Códigos de 0 a 7 são sucesso; de 8 para cima, algo falhou.</li>
+</ul>
+</div></div>
+<h2 id="referencias">Referências</h2>
+<div class="cdx-lista" style="--cdx-lista-ico:url(&quot;data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%203h6a4%204%200%200%201%204%204v14a3%203%200%200%200-3-3H2z%22%2F%3E%3Cpath%20d%3D%22M22%203h-6a4%204%200%200%200-4%204v14a3%203%200%200%201%203-3h7z%22%2F%3E%3C%2Fsvg%3E&quot;)">
+<ul style="overflow-wrap: anywhere;">
+<li><svg class="cdx-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg> MICROSOFT. <a href="https://learn.microsoft.com/pt-br/troubleshoot/windows-server/backup-and-storage/return-codes-used-robocopy-utility" target="_blank" rel="noopener"><em>Códigos de retorno usados pelo utilitário Robocopy</em><span class="screen-reader-text"> (abre em nova aba)</span></a>. Redmond: Microsoft Learn, 2026. Acesso em: 17 dez. 2026.</li>
+<li><svg class="cdx-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg> MICROSOFT. <a href="https://learn.microsoft.com/pt-br/windows-server/administration/windows-commands/robocopy" target="_blank" rel="noopener"><em>Robocopy</em><span class="screen-reader-text"> (abre em nova aba)</span></a>. Redmond: Microsoft Learn, 2025. Acesso em: 17 dez. 2026.</li>
+</ul>
+</div>
+</div>
+</div>
+<p class="fim">Dúvidas e comentários: <a href="https://cod3x.net/robocopy/#comments">no post original</a>.</p>
+</article>
+</main>
+<footer class="rodape">Hélio Andrade · Publicado originalmente em <a href="https://cod3x.net/">cod3x.net</a></footer>
+</body>
+</html>

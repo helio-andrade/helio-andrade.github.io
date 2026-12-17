@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LDAP e OpenLDAP: como funciona um diretório, com laboratório no Ubuntu – Hélio Andrade</title>
+<meta name="description" content="Entenda DN, base e filtro, monte um diretório com OpenLDAP no Ubuntu, proteja a senha com TLS e preencha a tela de LDAP de qualquer sistema.">
+<link rel="canonical" href="https://cod3x.net/ldap-openldap/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="LDAP e OpenLDAP: como funciona um diretório, com laboratório no Ubuntu">
+<meta property="og:description" content="Entenda DN, base e filtro, monte um diretório com OpenLDAP no Ubuntu, proteja a senha com TLS e preencha a tela de LDAP de qualquer sistema.">
+<meta property="og:url" content="https://helio-andrade.github.io/posts/ldap-openldap/">
+<meta property="og:image" content="https://helio-andrade.github.io/posts/ldap-openldap/img/ldap-mapa-725e87.webp">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<script>try{if(localStorage.getItem('tema')==='claro')document.documentElement.dataset.tema='claro'}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=VT323&display=swap">
+<link rel="stylesheet" href="../../posts/estatico/site.css?v=e8d1ed81">
+<script src="../../posts/estatico/site.js?v=e8d1ed81" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="topo"><div class="topo-in"><a class="marca" href="../../">Hélio Andrade</a><nav><a href="../../posts/">Posts</a><a href="https://cod3x.net/">cod3x.net</a><button type="button" id="tema">Tema claro</button></nav></div></header>
+<main id="conteudo">
+<article>
+<h1>LDAP e OpenLDAP: como funciona um diretório, com laboratório no Ubuntu</h1>
+<p class="dados"><time datetime="2026-12-13">13 dez. 2026</time> · <a href="https://cod3x.net/ldap-openldap/">versão original no cod3x.net</a></p>
+<details class="indice"><summary>Neste post</summary><ol><li><a href="#o-que-e-um-diretorio">O que é um diretório</a></li><li><a href="#a-arvore">A árvore</a></li><li><a href="#o-que-colocar-no-diretorio">O que colocar no diretório</a></li><li><a href="#instalar-o-openldap">Instalar o OpenLDAP</a></li><li><a href="#criar-pessoas-e-grupos">Criar pessoas e grupos</a></li><li><a href="#procurar">Procurar</a></li><li><a href="#conferir-uma-senha">Conferir uma senha</a></li><li><a href="#a-senha-passa-legivel-na-rede">A senha passa legível na rede</a></li><li><a href="#quem-pode-ler-o-que">Quem pode ler o quê</a></li><li><a href="#como-um-sistema-confere-a-senha">Como um sistema confere a senha</a></li><li><a href="#quando-da-errado">Quando dá errado</a></li><li><a href="#backup-e-restauracao">Backup e restauração</a></li><li><a href="#openldap-active-directory-ou-outro">OpenLDAP, Active Directory ou outro?</a></li><li><a href="#antes-de-usar-de-verdade">Antes de usar de verdade</a></li><li><a href="#leitura-complementar">Leitura complementar</a></li><li><a href="#referencias">Referências</a></li></ol></details>
+<div class="prosa">
+<div class="tdb-block-inner td-fix-index"><p>O portal de login do Wi-Fi, o servidor de arquivos e o sistema de chamados costumam ter a mesma tela de configuração, com campos como <strong>Base <a class="cdx-termo" href="https://cod3x.net/glossario/dn/" data-def="Nome completo de uma entrada em um diretório LDAP. Mostra o caminho até ela, da própria entrada até a raiz da árvore, e não se repete." data-termo="dn">DN</a></strong>, <strong><a class="cdx-termo" href="https://cod3x.net/glossario/bind-ldap/" data-def="Operação de login do LDAP. O programa apresenta um DN e uma senha, e o servidor aceita ou recusa." data-termo="bind-ldap">Bind DN</a></strong> e <strong>Filtro</strong>. Ela serve para consultar um <strong><a class="cdx-termo" href="https://cod3x.net/glossario/servico-de-diretorio/" data-def="Banco de dados organizado para consultas, com informações sobre pessoas, grupos e equipamentos. Vários sistemas usam o mesmo diretório para conferir contas e senhas." data-termo="servico-de-diretorio">diretório LDAP</a></strong>, o lugar onde ficam as contas de todo mundo. Neste post, vamos montar um diretório com o OpenLDAP e entender o que vai em cada campo (Figura 1).</p>
+<p><span id="more-23476"></span></p>
+<div class="cdx-obj"><div class="cdx-obj-tit"><span>Objetivos de aprendizagem</span></div><p class="cdx-obj-sub">Ao final deste post, você vai saber:</p><ul>
+<li>explicar o que é um diretório e diferenciar LDAP, OpenLDAP e Active Directory;</li>
+<li>ler e escrever um DN, o nome completo de uma entrada;</li>
+<li>instalar o OpenLDAP no Ubuntu e criar pessoas e grupos;</li>
+<li>fazer buscas escolhendo a base, o alcance e o filtro;</li>
+<li>proteger a senha na rede com TLS e decidir quem lê cada informação;</li>
+<li>preencher a tela de LDAP de qualquer sistema;</li>
+<li>fazer o backup do diretório e restaurá-lo.</li>
+</ul></div>
+<div class="cdx-dica cdx-dica--nota"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">Antes de começar</strong>O laboratório cabe em uma máquina virtual pequena. Usei o Ubuntu Server 26.04, com 1 vCPU e 2 GB de RAM, e o OpenLDAP 2.6.13, do próprio Ubuntu. Basta saber usar o terminal e editar um arquivo de texto. Os nomes terminam em <code>.example</code>, um final reservado para exemplos.</div></div>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 1</strong> – Um diretório consultado por três sistemas</div>
+<p><a href="img/ldap-mapa-725e87.webp"><img width="1392" height="832" src="img/ldap-mapa-725e87.webp" alt="No alto, o servidor do diretório, com uma pequena árvore de contas ao lado. Três linhas o ligam ao Wi-Fi, a um servidor Linux e a um sistema web, que fazem a mesma pergunta: a senha da Ana confere?"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<h2 id="o-que-e-um-diretorio">O que é um diretório</h2>
+<p>Pense na agenda de ramais de uma universidade. Muita gente a consulta o dia inteiro, e quase ninguém a altera. Um <strong>serviço de diretório</strong> é isso em forma de servidor: um banco de dados organizado para consultas, com informações descritivas sobre pessoas, grupos e equipamentos (OPENLDAP, 2026).</p>
+<p>Três nomes costumam se misturar:</p>
+<ul>
+<li><strong>LDAP</strong> (<em>Lightweight Directory Access Protocol</em>) é o <strong>protocolo</strong>: define como um programa pergunta e como o diretório responde (SERMERSHEIM, 2006).</li>
+<li><strong>OpenLDAP</strong> é um <strong>servidor</strong> livre que fala esse protocolo. O programa se chama <code>slapd</code>.</li>
+<li><strong>Active Directory</strong> é o serviço de diretório da Microsoft. Também responde por LDAP e traz junto <a class="cdx-termo" href="https://cod3x.net/glossario/kerberos/" data-def="Protocolo de autenticação por tíquetes, usado nos domínios do Active Directory. A pessoa digita a senha uma vez e acessa pastas, impressoras e outros serviços da rede sem repeti-la." data-termo="kerberos">Kerberos</a>, DNS e políticas para as máquinas Windows.</li>
+</ul>
+<p>Por isso, um sistema que “tem LDAP” conversa com os dois. Mudam os nomes dentro da árvore, mas não a ideia.</p>
+<h2 id="a-arvore">A árvore</h2>
+<p>As informações ficam em uma árvore, parecida com as pastas de um computador. No topo está a raiz, que representa a organização. Abaixo dela, criamos as divisões que fizerem sentido (Figura 2).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 2</strong> – Pessoas e grupos em ramos separados</div>
+<p><a href="img/ldap-arvore-8a3903.webp"><img loading="lazy" width="1392" height="908" src="img/ldap-arvore-8a3903.webp" alt="Árvore com a raiz dc=universidade,dc=example no alto. Abaixo, as pastas ou=pessoas e ou=grupos. Na primeira estão uid=ana e uid=bruno; na segunda, o grupo cn=ti, que tem a Ana como membro"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Cada item da árvore é uma <strong>entrada</strong>. E cada entrada tem um nome completo, o <strong>DN</strong> (<em>Distinguished Name</em>), que mostra o caminho até ela. O DN começa na própria entrada e termina na raiz (ZEILENGA, 2006). Para achar a Ana na árvore, leia da direita para a esquerda (Figura 3).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 3</strong> – O DN da Ana, pedaço por pedaço</div>
+<p><a href="img/ldap-dn-964ae8.webp"><img loading="lazy" width="1392" height="820" src="img/ldap-dn-964ae8.webp" alt="O nome uid=ana, ou=pessoas, dc=universidade, dc=example dividido em quatro blocos. Cada bloco se liga a um degrau da árvore: example, universidade, pasta de pessoas e Ana. Uma seta indica a leitura da direita para a esquerda"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>As siglas do Quadro 1 vêm do padrão (SCIBERRAS, 2006) e aparecem em todo servidor LDAP.</p>
+<div class="cdx-abnt cdx-abnt-quadro">
+<div class="cdx-abnt-titulo"><strong>Quadro 1</strong> – Siglas que aparecem nos nomes</div>
+<div class="cdx-tabela"><div class="cdx-tabela-rolagem"><table>
+<thead>
+<tr>
+<th>Sigla</th>
+<th>Significado</th>
+<th>Uso comum</th>
+<th>Exemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dc</code></td>
+<td><em>domain component</em></td>
+<td>Cada parte do domínio da organização</td>
+<td><code>dc=universidade</code></td>
+</tr>
+<tr>
+<td><code>ou</code></td>
+<td><em>organizational unit</em></td>
+<td>Uma “pasta” que separa as entradas</td>
+<td><code>ou=pessoas</code></td>
+</tr>
+<tr>
+<td><code>cn</code></td>
+<td><em>common name</em></td>
+<td>Nome da pessoa, do grupo ou do serviço</td>
+<td><code>cn=ti</code></td>
+</tr>
+<tr>
+<td><code>uid</code></td>
+<td><em>user identifier</em></td>
+<td>O nome que a pessoa digita no login</td>
+<td><code>uid=ana</code></td>
+</tr>
+<tr>
+<td><code>sn</code></td>
+<td><em>surname</em></td>
+<td>Sobrenome</td>
+<td><code>sn=Souza</code></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="cdx-abnt-fonte"><strong>Fonte:</strong> elaborado pelo autor (2026).</div>
+</div>
+<h3 id="o-que-ha-dentro-de-uma-entrada">O que há dentro de uma entrada</h3>
+<p>Uma entrada é uma ficha com <strong>atributos</strong>: nome, e-mail, telefone. Quem decide quais atributos ela aceita são as <strong>classes</strong>, informadas em <code>objectClass</code>. Para pessoas, a mais usada é a <code>inetOrgPerson</code> (SMITH, 2000). Ela herda os atributos de outras duas classes, e é de uma delas que vem a obrigação de ter <code>cn</code> e <code>sn</code> (Figura 4).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 4</strong> – Atributos obrigatórios e opcionais</div>
+<p><a href="img/ldap-ficha-158898.webp"><img loading="lazy" width="1392" height="840" src="img/ldap-ficha-158898.webp" alt="À esquerda, a ficha da Ana: objectClass, cn e sn são obrigatórios; userPassword, telephoneNumber, uid e mail são opcionais. À direita, três camadas empilhadas: person embaixo, organizationalPerson no meio e inetOrgPerson em cima, cada uma herdando a de baixo"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>O conjunto de classes e atributos conhecidos pelo servidor é o <strong>esquema</strong> (<em><a class="cdx-termo" href="https://cod3x.net/glossario/schema/" data-def="Conjunto de regras que diz o que cada entrada do diretório LDAP pode ter e o que é obrigatório. O servidor recusa a entrada que não o respeita." data-termo="schema">schema</a></em>). Se a ficha não o respeita, o servidor a recusa. Logo veremos isso acontecer.</p>
+<h2 id="o-que-colocar-no-diretorio">O que colocar no diretório</h2>
+<p>Um diretório não substitui o banco de dados dos sistemas. O guia do OpenLDAP dá uma boa pista: se só uma aplicação usa os dados, ou se você precisa forçar o modelo para que caibam, talvez o lugar deles seja outro (OPENLDAP, 2026).</p>
+<div class="cdx-abnt cdx-abnt-quadro">
+<div class="cdx-abnt-titulo"><strong>Quadro 2</strong> – Cabe no diretório?</div>
+<div class="cdx-tabela"><div class="cdx-tabela-rolagem"><table>
+<thead>
+<tr>
+<th>Informação</th>
+<th>Melhor lugar</th>
+<th>Por quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Contas, senhas e grupos</td>
+<td>Diretório</td>
+<td>Vários sistemas consultam, e muda pouco</td>
+</tr>
+<tr>
+<td>E-mail, ramal, setor</td>
+<td>Diretório</td>
+<td>São dados que descrevem a pessoa</td>
+</tr>
+<tr>
+<td>Notas, matrículas, pagamentos</td>
+<td>Banco relacional</td>
+<td>Exigem relatórios, cruzamentos e transações</td>
+</tr>
+<tr>
+<td>Histórico de acessos</td>
+<td>Sistema de logs</td>
+<td>Grava o tempo todo e cresce sem parar</td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="cdx-abnt-fonte"><strong>Fonte:</strong> elaborado pelo autor (2026).</div>
+</div>
+<h2 id="instalar-o-openldap">Instalar o OpenLDAP</h2>
+<p>O instalador do Ubuntu tira a raiz da árvore do nome completo do servidor. Então o nome vem primeiro. No arquivo <code>/etc/hosts</code>, deixe a linha <code>127.0.1.1</code> assim:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>/etc/hosts</figcaption><pre tabindex="0"><code>127.0.1.1 srv-ldap.universidade.example srv-ldap</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>Confira com <code>hostname -f</code>, que deve mostrar o nome completo. Depois, instale o servidor e os programas de consulta:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>sudo apt update
+sudo apt install slapd ldap-utils</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>A instalação só pede a senha do administrador do diretório, duas vezes (Figura 5). Ele não é um usuário do Linux: é a conta <code>cn=admin,dc=universidade,dc=example</code>.</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 600px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 5</strong> – A senha do administrador do diretório</div>
+<p><a href="img/ldap-instalador-a12fe0.webp"><img loading="lazy" width="1340" height="472" src="img/ldap-instalador-a12fe0.webp" alt="Tela azul do instalador com o título Configuring slapd e o campo Administrator password preenchido com asteriscos"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Pronto, o servidor já responde. A primeira consulta mostra a raiz:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapsearch -x -LLL -b dc=universidade,dc=example
+dn: dc=universidade,dc=example
+objectClass: top
+objectClass: dcObject
+objectClass: organization
+o: universidade.example
+dc: universidade</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>O <code>-x</code> pede o login simples, <code>-LLL</code> tira os comentários da resposta e <code>-b</code> diz onde começar. Repare que ninguém pediu senha. Guarde esse detalhe, porque vamos voltar a ele.</p>
+<h2 id="criar-pessoas-e-grupos">Criar pessoas e grupos</h2>
+<p>Para incluir ou alterar entradas, usamos arquivos <strong><a class="cdx-termo" href="https://cod3x.net/glossario/ldif/" data-def="Formato de texto usado para incluir, alterar, exportar e importar entradas de um diretório LDAP. Tem um atributo por linha, e uma linha em branco separa as entradas." data-termo="ldif">LDIF</a></strong>, um formato de texto com um atributo por linha e uma linha em branco entre as entradas (GOOD, 2000). Este cria as duas pastas, duas pessoas e um grupo:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>arvore.ldif</figcaption><pre tabindex="0"><code>dn: ou=pessoas,dc=universidade,dc=example
+objectClass: organizationalUnit
+ou: pessoas
+
+dn: ou=grupos,dc=universidade,dc=example
+objectClass: organizationalUnit
+ou: grupos
+
+dn: uid=ana,ou=pessoas,dc=universidade,dc=example
+objectClass: inetOrgPerson
+uid: ana
+cn: Ana Souza
+sn: Souza
+mail: ana@universidade.example
+telephoneNumber: 2001
+
+dn: uid=bruno,ou=pessoas,dc=universidade,dc=example
+objectClass: inetOrgPerson
+uid: bruno
+cn: Bruno Araújo
+sn: Araújo
+mail: bruno@universidade.example
+
+dn: cn=ti,ou=grupos,dc=universidade,dc=example
+objectClass: groupOfNames
+cn: ti
+member: uid=ana,ou=pessoas,dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0004 seconds] -->
+
+<h3 id="um-erro-de-proposito">Um erro de propósito</h3>
+<p>Antes de usá-lo, vale ver o esquema trabalhando. Este outro arquivo tenta criar a Ana sem o sobrenome:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>semsn.ldif</figcaption><pre tabindex="0"><code>dn: uid=ana,ou=pessoas,dc=universidade,dc=example
+objectClass: inetOrgPerson
+uid: ana
+cn: Ana Souza</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>O servidor recusa e diz exatamente o que faltou:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapadd -x -D cn=admin,dc=universidade,dc=example -W -f semsn.ldif
+Enter LDAP Password: 
+adding new entry "uid=ana,ou=pessoas,dc=universidade,dc=example"
+ldap_add: Object class violation (65)
+	additional info: object class 'inetOrgPerson' requires attribute 'sn'</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<h3 id="agora-com-a-ficha-completa">Agora, com a ficha completa</h3>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapadd -x -D cn=admin,dc=universidade,dc=example -W -f arvore.ldif
+Enter LDAP Password: 
+adding new entry "ou=pessoas,dc=universidade,dc=example"
+
+adding new entry "ou=grupos,dc=universidade,dc=example"
+
+adding new entry "uid=ana,ou=pessoas,dc=universidade,dc=example"
+
+adding new entry "uid=bruno,ou=pessoas,dc=universidade,dc=example"
+
+adding new entry "cn=ti,ou=grupos,dc=universidade,dc=example"</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>A ordem importa: a pasta precisa existir antes da pessoa. O <code>-D</code> informa <strong>quem</strong> está entrando, sempre com o DN, e o <code>-W</code> pede a senha sem mostrá-la.</p>
+<p>As contas ainda não têm senha. Para definir a da Ana (e, do mesmo jeito, a do Bruno):</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>ldappasswd -x -D cn=admin,dc=universidade,dc=example -W \
+  -S uid=ana,ou=pessoas,dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>Primeiro ele pede a senha nova, duas vezes. Só no fim pede a do administrador.</p>
+<h2 id="procurar">Procurar</h2>
+<p>Toda busca responde a três perguntas: <strong>onde</strong> começar (a base), <strong>até onde</strong> descer (o alcance) e <strong>o que</strong> procurar (o filtro). O alcance tem três opções principais (Figura 6).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 6</strong> – Os três alcances, a partir da raiz</div>
+<p><a href="img/ldap-alcance-ab55c5.webp"><img loading="lazy" width="1392" height="812" src="img/ldap-alcance-ab55c5.webp" alt="Três árvores iguais. Com -s base, só a raiz volta, 1 entrada. Com -s one, voltam pessoas e grupos, 2 entradas. Com -s sub, voltam a raiz e tudo abaixo, 6 entradas"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>O <code>sub</code> é o padrão do <code>ldapsearch</code>. Para ver apenas o primeiro nível:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapsearch -x -LLL -b dc=universidade,dc=example -s one dn
+dn: ou=grupos,dc=universidade,dc=example
+
+dn: ou=pessoas,dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>O <code>dn</code> no fim pede só o nome das entradas. Sem ele, vêm todos os atributos que você pode ler.</p>
+<h3 id="filtros">Filtros</h3>
+<p>O filtro fica entre parênteses, e os operadores vêm <strong>antes</strong> das condições:</p>
+<ul>
+<li><code>(uid=ana)</code>: a conta da Ana;</li>
+<li><code>(cn=Ana*)</code>: nomes que começam com Ana;</li>
+<li><code>(&amp;(objectClass=inetOrgPerson)(telephoneNumber=*))</code>: pessoas <strong>com</strong> telefone;</li>
+<li><code>(|(uid=ana)(mail=ana@universidade.example))</code>: pelo login <strong>ou</strong> pelo e-mail;</li>
+<li><code>(&amp;(objectClass=inetOrgPerson)(!(telephoneNumber=*)))</code>: pessoas <strong>sem</strong> telefone.</li>
+</ul>
+<p>No terminal, coloque o filtro entre aspas simples. Vamos procurar o Bruno:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapsearch -x -LLL -b dc=universidade,dc=example '(uid=bruno)'
+dn: uid=bruno,ou=pessoas,dc=universidade,dc=example
+objectClass: inetOrgPerson
+uid: bruno
+cn:: QnJ1bm8gQXJhw7pqbw==
+sn:: QXJhw7pqbw==
+mail: bruno@universidade.example</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>O nome dele parece quebrado, mas não está. Valores com acento saem em Base64, e os dois-pontos dobrados (<code>::</code>) avisam isso. Para ler, decodifique:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>echo QnJ1bm8gQXJhw7pqbw== | base64 -d</code></pre></figure>
+<!-- [Format Time: 0.0000 seconds] -->
+
+<p>A resposta é <code>Bruno Araújo</code>. E em quais grupos a Ana está? O grupo guarda o DN dela, então o filtro também precisa do DN inteiro:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapsearch -x -LLL -b dc=universidade,dc=example \
+&gt;   '(&amp;(objectClass=groupOfNames)(member=uid=ana,ou=pessoas,dc=universidade,dc=example))' dn
+dn: cn=ti,ou=grupos,dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<h2 id="conferir-uma-senha">Conferir uma senha</h2>
+<p>No LDAP, entrar se chama <strong>bind</strong>: o programa apresenta um DN e uma senha, e o servidor aceita ou recusa. O <code>ldapwhoami</code> faz isso e mostra com que conta você entrou. Testei com a senha certa, com a errada e com o nome curto no lugar do DN:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapwhoami -x -D uid=ana,ou=pessoas,dc=universidade,dc=example -W
+Enter LDAP Password: 
+dn:uid=ana,ou=pessoas,dc=universidade,dc=example
+aluno@srv-ldap:~$ ldapwhoami -x -D uid=ana,ou=pessoas,dc=universidade,dc=example -W
+Enter LDAP Password: 
+ldap_bind: Invalid credentials (49)
+aluno@srv-ldap:~$ ldapwhoami -x -D ana -W
+Enter LDAP Password: 
+ldap_bind: Invalid DN syntax (34)
+	additional info: invalid DN</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<p>O erro <strong>49</strong> vale tanto para senha errada quanto para conta que não existe. Assim, a resposta não ajuda quem tenta adivinhar logins. Já o <strong>34</strong> avisa que <code>ana</code> sozinho não é um DN.</p>
+<h2 id="a-senha-passa-legivel-na-rede">A senha passa legível na rede</h2>
+<p>Até aqui, nada foi cifrado. Para ver o que isso significa, deixei uma captura ligada em um terminal:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal 1</figcaption><pre tabindex="0"><code>sudo tcpdump -i lo -nn -A port 389 &gt; /tmp/cap.txt</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>No outro, fiz o login da Ana com o <code>ldapwhoami</code>. Depois, parei a captura com Ctrl+C e procurei o nome dela:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal 2</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ grep -a -m1 -B2 'uid=ana' /tmp/cap.txt
+18:45:13.712018 IP 127.0.0.1.36674 &gt; 127.0.0.1.389: Flags [P.], seq 1:75, ack 1, win 256, options [nop,nop,TS val 1770636652 ecr 2534523033], length 74
+E..~..@.@............B..E.D...h......r.....
+i..l....0H...`C....-uid=ana,ou=pessoas,dc=universidade,dc=example..laboratorio-ana</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<p>Está tudo na última linha: o DN e, logo depois dele, a senha de teste, <code>laboratorio-ana</code>. Quem capturasse o tráfego entre um sistema e o diretório veria o mesmo. É por isso que o padrão recomenda proteger a conexão antes desse tipo de login (HARRISON, 2006).</p>
+<p>Há dois jeitos de proteger (Figura 7):</p>
+<ul>
+<li><strong>StartTLS</strong>: a conexão começa aberta na porta 389, e o cliente pede para cifrá-la antes do login.</li>
+<li><strong>LDAPS</strong>: a conexão já nasce cifrada, na porta 636.</li>
+</ul>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 7</strong> – Com e sem TLS</div>
+<p><a href="img/ldap-tls-3a3795.webp"><img loading="lazy" width="1392" height="888" src="img/ldap-tls-3a3795.webp" alt="Três faixas. Sem TLS, porta 389, o DN e a senha aparecem no caminho. Com StartTLS, porta 389, só o pedido inicial é visível e o resto vai cifrado. Com LDAPS, porta 636, tudo vai cifrado desde o início"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<h3 id="criar-o-certificado">Criar o certificado</h3>
+<p>No laboratório, criei uma autoridade própria, só para assinar o certificado deste servidor. Em uma empresa, use a autoridade interna ou uma pública.</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>mkdir ~/ca &amp;&amp; cd ~/ca
+openssl req -x509 -newkey rsa:3072 -nodes -days 3650 \
+  -subj "/CN=CA do laboratorio" -keyout ca.key -out ca.crt
+openssl req -newkey rsa:3072 -nodes \
+  -subj "/CN=srv-ldap.universidade.example" -keyout srv.key -out srv.csr
+echo "subjectAltName=DNS:srv-ldap.universidade.example" &gt; srv.ext
+openssl x509 -req -in srv.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 365 -extfile srv.ext -out srv.crt</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<p>Agora, cada arquivo no seu lugar. Além do <code>root</code>, só o grupo do serviço lê a chave, e o sistema passa a confiar na autoridade:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>sudo install -g openldap -m 640 srv.key /etc/ldap/srv-ldap.key
+sudo install -m 644 srv.crt /etc/ldap/srv-ldap.crt
+sudo install -m 644 ca.crt /usr/local/share/ca-certificates/ca-laboratorio.crt
+sudo update-ca-certificates
+cd ~</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<h3 id="ligar-o-tls">Ligar o TLS</h3>
+<p>A configuração do OpenLDAP também é uma árvore, a <code>cn=config</code>, e muda com LDIF:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>tls.ldif</figcaption><pre tabindex="0"><code>dn: cn=config
+changetype: modify
+replace: olcTLSCertificateFile
+olcTLSCertificateFile: /etc/ldap/srv-ldap.crt
+-
+replace: olcTLSCertificateKeyFile
+olcTLSCertificateKeyFile: /etc/ldap/srv-ldap.key</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>Para aplicá-la, o <code>-Y EXTERNAL</code> com <code>ldapi:///</code> entra pela conexão local, como <code>root</code>, sem pedir a senha do diretório:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ sudo ldapmodify -Q -Y EXTERNAL -H ldapi:/// -f tls.ldif
+modifying entry "cn=config"
+aluno@srv-ldap:~$ ldapwhoami -x -ZZ -H ldap://srv-ldap.universidade.example
+anonymous</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>O <code>-ZZ</code> exige o StartTLS: se a proteção falhar, o programa para antes de enviar a senha. Com um <code>-Z</code> só, ele continua mesmo sem cifrar. Refiz a captura com o <code>-ZZ</code>, e o nome da Ana não apareceu nenhuma vez.</p>
+<p>Para não repetir o endereço e a base em todo comando, acrescente estas duas linhas ao fim de <code>/etc/ldap/ldap.conf</code>:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>/etc/ldap/ldap.conf</figcaption><pre tabindex="0"><code>URI ldap://srv-ldap.universidade.example
+BASE dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0000 seconds] -->
+
+<div class="cdx-dica cdx-dica--nota"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">E a porta 636?</strong>Alguns sistemas só aceitam LDAPS. Para abrir essa porta, inclua <code>ldaps:///</code> na linha <code>SLAPD_SERVICES</code> do arquivo <code>/etc/default/slapd</code> e reinicie o serviço com <code>sudo systemctl restart slapd</code> (CANONICAL, 2026).</div></div>
+<h3 id="recusar-quem-vier-sem-tls">Recusar quem vier sem TLS</h3>
+<p>O servidor pode rejeitar o login sem proteção:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>exigir.ldif</figcaption><pre tabindex="0"><code>dn: olcDatabase={1}mdb,cn=config
+changetype: modify
+replace: olcSecurity
+olcSecurity: simple_bind=128</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ sudo ldapmodify -Q -Y EXTERNAL -H ldapi:/// -f exigir.ldif
+modifying entry "olcDatabase={1}mdb,cn=config"
+aluno@srv-ldap:~$ ldapwhoami -x -D uid=ana,ou=pessoas,dc=universidade,dc=example -W
+Enter LDAP Password: 
+ldap_bind: Confidentiality required (13)
+	additional info: confidentiality required
+aluno@srv-ldap:~$ ldapwhoami -x -ZZ -D uid=ana,ou=pessoas,dc=universidade,dc=example -W
+Enter LDAP Password: 
+dn:uid=ana,ou=pessoas,dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<div class="cdx-dica cdx-dica--atencao"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">A recusa chega tarde</strong>O erro 13 só aparece depois que a senha já atravessou a rede. Capturei essa tentativa recusada, e a senha estava lá. A regra do servidor serve para você descobrir o sistema mal configurado. Quem protege a senha é o <strong>cliente</strong>, com StartTLS obrigatório ou LDAPS.</div></div>
+<h2 id="quem-pode-ler-o-que">Quem pode ler o quê</h2>
+<p>Lembra da primeira busca, feita sem senha? Na instalação padrão, qualquer um que alcance a porta 389 lê nomes, e-mails e telefones. Só a senha fica protegida. Para uma agenda pública, tudo bem. Para a lista de contas de uma organização, não.</p>
+<p>Antes de fechar, os sistemas precisam de uma conta para consultar. Ela será usada só por programas e fica em uma pasta à parte:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>leitor.ldif</figcaption><pre tabindex="0"><code>dn: ou=servicos,dc=universidade,dc=example
+objectClass: organizationalUnit
+ou: servicos
+
+dn: cn=leitor,ou=servicos,dc=universidade,dc=example
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: leitor
+description: Consulta dos sistemas
+userPassword: trocar</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>ldapadd -x -ZZ -D cn=admin,dc=universidade,dc=example -W -f leitor.ldif
+ldappasswd -x -ZZ -D cn=admin,dc=universidade,dc=example -W \
+  -S cn=leitor,ou=servicos,dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>O <code>trocar</code> do arquivo é provisório: o segundo comando põe uma senha forte no lugar dele.</p>
+<p>Agora, as regras de acesso, as <strong>ACL</strong>:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>acl.ldif</figcaption><pre tabindex="0"><code>dn: olcDatabase={1}mdb,cn=config
+changetype: modify
+replace: olcAccess
+olcAccess: to attrs=userPassword by self =xw by anonymous auth by * none
+olcAccess: to attrs=telephoneNumber by self write by users read by * none
+olcAccess: to * by users read by * none</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>Em português:</p>
+<ol>
+<li><strong>Senha:</strong> o dono pode trocar, mas nem ele lê (<code>=xw</code>). O visitante só pode usá-la para entrar (<code>auth</code>).</li>
+<li><strong>Telefone:</strong> o dono altera, e quem fez login lê.</li>
+<li><strong>Todo o resto:</strong> quem fez login lê, e o visitante não vê nada.</li>
+</ol>
+<p>O servidor lê as regras de cima para baixo e <strong>para na primeira que serve</strong> (Figura 8).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 8</strong> – Três pedidos diante das mesmas regras</div>
+<p><a href="img/ldap-acl-eaf276.webp"><img loading="lazy" width="1392" height="876" src="img/ldap-acl-eaf276.webp" alt="Bruno pede o hash da senha da Ana e é negado na regra 1. Bruno pede o telefone da Ana, passa pela regra 1 e é permitido na 2. O visitante pede o e-mail da Ana, passa pelas regras 1 e 2 e é negado na 3"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Aplicadas as regras, procurei o Bruno como visitante e depois como leitor:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ sudo ldapmodify -Q -Y EXTERNAL -H ldapi:/// -f acl.ldif
+modifying entry "olcDatabase={1}mdb,cn=config"
+aluno@srv-ldap:~$ ldapsearch -x -ZZ -LLL '(uid=bruno)'
+No such object (32)
+aluno@srv-ldap:~$ ldapsearch -x -ZZ -LLL -D cn=leitor,ou=servicos,dc=universidade,dc=example -W \
+&gt;   '(uid=bruno)' dn mail userPassword
+Enter LDAP Password: 
+dn: uid=bruno,ou=pessoas,dc=universidade,dc=example
+mail: bruno@universidade.example</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<p>O visitante recebe <code>No such object</code>, e não “acesso negado”: o servidor nem admite que a entrada existe. O leitor vê o e-mail, mas a senha não vem, embora ele a tenha pedido.</p>
+<p>A Ana consegue atualizar o próprio telefone, mas não o e-mail. Com o arquivo abaixo, a troca funciona. Quando repeti com <code>mail</code>, a resposta foi <code>Insufficient access (50)</code>.</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>telefone.ldif</figcaption><pre tabindex="0"><code>dn: uid=ana,ou=pessoas,dc=universidade,dc=example
+changetype: modify
+replace: telephoneNumber
+telephoneNumber: 2002</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>ldapmodify -x -ZZ -D uid=ana,ou=pessoas,dc=universidade,dc=example -W -f telefone.ldif</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<h3 id="a-ordem-errada">A ordem errada</h3>
+<p>Para ver o tamanho do estrago, coloquei a regra mais ampla em primeiro lugar. A da senha continuava lá, só que embaixo, e a Ana conseguiu isto:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapsearch -x -ZZ -LLL -D uid=ana,ou=pessoas,dc=universidade,dc=example -W \
+&gt;   '(uid=bruno)' userPassword
+Enter LDAP Password: 
+dn: uid=bruno,ou=pessoas,dc=universidade,dc=example
+userPassword:: e1NTSEF9…</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>É o <em>hash</em> da senha do Bruno (cortei o fim), pronto para alguém tentar quebrar com calma. Voltei à ordem certa e conferi com o <code>slapacl</code>, que responde sem precisar da senha de ninguém:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ sudo slapacl -F /etc/ldap/slapd.d \
+&gt;   -D uid=ana,ou=pessoas,dc=universidade,dc=example \
+&gt;   -b uid=bruno,ou=pessoas,dc=universidade,dc=example userPassword/read mail/read
+authcDN: "uid=ana,ou=pessoas,dc=universidade,dc=example"
+read access to userPassword: DENIED
+read access to mail: ALLOWED</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<h2 id="como-um-sistema-confere-a-senha">Como um sistema confere a senha</h2>
+<p>Agora dá para entender o que acontece quando a Ana entra no sistema de chamados. Ela digita <code>ana</code>, e não o DN. Quem descobre o DN é o sistema (Figura 9).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 9</strong> – O login por LDAP em quatro passos</div>
+<p><a href="img/ldap-login-f806fc.webp"><img loading="lazy" width="1392" height="980" src="img/ldap-login-f806fc.webp" alt="O navegador da Ana envia o login e a senha ao sistema web. 1: o sistema entra no diretório como leitor e procura uid=ana. 2: o diretório devolve o DN. 3: o sistema tenta entrar com esse DN e a senha digitada. 4: o diretório aceita ou responde erro 49. O sistema então abre ou mostra senha inválida"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Dá para fazer o mesmo à mão, com dois comandos:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>aluno@srv-ldap:~$ ldapsearch -x -ZZ -LLL -D cn=leitor,ou=servicos,dc=universidade,dc=example -W \
+&gt;   -b ou=pessoas,dc=universidade,dc=example '(uid=ana)' dn
+Enter LDAP Password: 
+dn: uid=ana,ou=pessoas,dc=universidade,dc=example
+aluno@srv-ldap:~$ ldapwhoami -x -ZZ -D uid=ana,ou=pessoas,dc=universidade,dc=example -W
+Enter LDAP Password: 
+dn:uid=ana,ou=pessoas,dc=universidade,dc=example</code></pre></figure>
+<!-- [Format Time: 0.0003 seconds] -->
+
+<p>O sistema não lê a senha guardada no diretório. Só pergunta se a que a Ana digitou funciona. Mesmo assim, a senha passa por ele, e aí está a diferença para o <a href="https://cod3x.net/single-sign-on-sso/">SSO</a>: no <a class="cdx-termo" href="https://cod3x.net/glossario/sso/" data-def="Modo de acesso em que a pessoa faz login uma vez, num lugar só, e entra nos outros sistemas sem digitar a senha de novo." data-termo="sso">SSO</a>, ela vai apenas para o <a class="cdx-termo" href="https://cod3x.net/glossario/provedor-de-identidade/" data-def="Serviço que guarda as contas, confere a senha e o segundo fator e atesta para outros sistemas quem é a pessoa. Exemplos: Keycloak, authentik, Microsoft Entra ID e Okta." data-termo="provedor-de-identidade">provedor de identidade</a>, e a pessoa não a digita de novo em cada sistema. Com LDAP, a senha é a mesma em todo lugar, mas cada sistema a pede.</p>
+<h3 id="a-tela-do-comeco-preenchida">A tela do começo, preenchida</h3>
+<p>Para testar em um sistema de verdade, instalei o LDAP Account Manager (LAM), uma interface web para o diretório. Ele está nos pacotes do Ubuntu, com o nome <code>ldap-account-manager</code>. A Figura 10 mostra a configuração.</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 10</strong> – Base, filtro e conta de consulta no LAM</div>
+<p><a href="img/ldap-lam-config-e1defe.webp"><img loading="lazy" width="1418" height="536" src="img/ldap-lam-config-e1defe.webp" alt="Tela de configuração do LAM: Server address com ldap://srv-ldap.universidade.example:389, Activate TLS em yes, Login method LDAP search, LDAP suffix ou=pessoas,dc=universidade,dc=example, LDAP filter (uid=%USER%), Bind user cn=leitor,ou=servicos,dc=universidade,dc=example e Bind password oculta"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Os rótulos mudam de um programa para outro, mas os campos são sempre estes:</p>
+<div class="cdx-abnt cdx-abnt-quadro">
+<div class="cdx-abnt-titulo"><strong>Quadro 3</strong> – O que vai em cada campo</div>
+<div class="cdx-tabela"><div class="cdx-tabela-rolagem"><table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>O que é</th>
+<th>No laboratório</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Servidor, URI ou Host</td>
+<td>O nome que está no certificado, não o IP</td>
+<td><code>ldap://srv-ldap.</code><br><code>universidade.example:389</code></td>
+</tr>
+<tr>
+<td>TLS, StartTLS ou SSL</td>
+<td>StartTLS na 389 ou LDAPS na 636</td>
+<td>StartTLS ligado</td>
+</tr>
+<tr>
+<td>Base DN, Search base ou Suffix</td>
+<td>Onde a busca começa</td>
+<td><code>ou=pessoas,</code><br><code>dc=universidade,dc=example</code></td>
+</tr>
+<tr>
+<td>Filtro ou Atributo de login</td>
+<td>Como achar a pessoa pelo que ela digitou</td>
+<td><code>(uid=%USER%)</code></td>
+</tr>
+<tr>
+<td>Bind DN ou Bind user</td>
+<td>A conta de consulta, com o DN inteiro</td>
+<td><code>cn=leitor,ou=servicos,</code><br><code>dc=universidade,dc=example</code></td>
+</tr>
+<tr>
+<td>Bind password</td>
+<td>A senha dessa conta</td>
+<td>Só dela, forte e guardada em segredo</td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="cdx-abnt-fonte"><strong>Fonte:</strong> elaborado pelo autor (2026).</div>
+</div>
+<p>No Active Directory, o atributo de login mais comum é o <code>sAMAccountName</code>, no lugar do <code>uid</code>. O marcador do usuário também varia: <code>%USER%</code>, <code>%s</code> ou <code>{0}</code>, conforme o programa.</p>
+<p>A Ana entrou com o login e a senha dela, e a árvore que criamos no terminal apareceu inteira (Figura 11).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 11</strong> – A mesma árvore, vista no navegador</div>
+<p><a href="img/ldap-lam-arvore-e38681.webp"><img loading="lazy" width="2060" height="1250" src="img/ldap-lam-arvore-e38681.webp" alt="LAM com a Ana conectada. À esquerda, a árvore com grupos, pessoas e servicos. À direita, os atributos da Ana, com asterisco nos obrigatórios e o telefone já alterado para 2002"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>O <code>uid</code> ganhou um asterisco de obrigatório porque faz parte do DN da Ana, embora a classe não o exija.</p>
+<div class="cdx-dica cdx-dica--atencao"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">Se for usar o LAM</strong>A senha padrão da tela de configuração dele é <code>lam</code>, conhecida por qualquer um. Troque-a antes de mais nada e não deixe a interface aberta para a internet.</div></div>
+<h2 id="quando-da-errado">Quando dá errado</h2>
+<div class="cdx-abnt cdx-abnt-quadro">
+<div class="cdx-abnt-titulo"><strong>Quadro 4</strong> – Mensagens comuns e o que fazer</div>
+<div class="cdx-tabela"><div class="cdx-tabela-rolagem"><table>
+<thead>
+<tr>
+<th>O que acontece</th>
+<th>Causa</th>
+<th>O que fazer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>“Invalid credentials (49)”</td>
+<td>Senha errada ou conta inexistente: a mensagem é a mesma</td>
+<td>Testar o DN e a senha com o <code>ldapwhoami</code></td>
+</tr>
+<tr>
+<td>“Invalid DN syntax (34)”</td>
+<td>Só <code>ana</code> ou <code>leitor</code> no campo Bind DN</td>
+<td>Escrever o DN inteiro</td>
+</tr>
+<tr>
+<td>“No such object (32)”</td>
+<td>Base digitada errado, ou falta de permissão para vê-la</td>
+<td>Conferir a base e repetir a busca com o leitor</td>
+</tr>
+<tr>
+<td>“hostname does not match name in peer certificate”</td>
+<td>O sistema usa o IP ou outro nome</td>
+<td>Usar o nome que está no certificado. Não desligue a verificação</td>
+</tr>
+<tr>
+<td>“Size limit exceeded (4)”</td>
+<td>Por padrão, o servidor devolve no máximo 500 entradas por busca (OPENLDAP, 2026)</td>
+<td>Refinar o filtro ou a base. A busca paginada não contorna o limite</td>
+</tr>
+<tr>
+<td>A busca por “araujo” não acha Araújo</td>
+<td>O filtro ignora maiúsculas, mas não acentos</td>
+<td>Procurar pelo <code>uid</code> ou pelo e-mail</td>
+</tr>
+<tr>
+<td>A conta foi apagada, mas segue no grupo</td>
+<td>O grupo guarda só o DN e não confere se ele existe</td>
+<td>Tirar a pessoa dos grupos ao apagar a conta</td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="cdx-abnt-fonte"><strong>Fonte:</strong> elaborado pelo autor (2026).</div>
+</div>
+<h2 id="backup-e-restauracao">Backup e restauração</h2>
+<p>São dois arquivos: um da configuração e outro dos dados. O <code>slapcat</code> pode rodar com o serviço ligado:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>sudo slapcat -n 0 -l /root/ldap-config.ldif
+sudo slapcat -n 1 -l /root/ldap-dados.ldif</code></pre></figure>
+<!-- [Format Time: 0.0001 seconds] -->
+
+<p>Os dois levam segredos, como os <em>hashes</em> das senhas. Guarde-os como guardaria as próprias senhas. E teste a volta. Com o serviço parado, estes comandos restauram os dados:</p>
+<!-- Urvanov Syntax Highlighter v2.9.5 -->
+<figure class="cdx-cod"><figcaption>Terminal</figcaption><pre tabindex="0"><code>sudo systemctl stop slapd
+sudo mv /var/lib/ldap /var/lib/ldap.antigo
+sudo install -d -o openldap -g openldap -m 700 /var/lib/ldap
+sudo slapadd -F /etc/ldap/slapd.d -n 1 -l /root/ldap-dados.ldif
+sudo chown -R openldap:openldap /var/lib/ldap
+sudo systemctl start slapd</code></pre></figure>
+<!-- [Format Time: 0.0002 seconds] -->
+
+<p>Dois tropeços meus, para você evitar:</p>
+<ul>
+<li>Na primeira vez, em vez de mover a pasta, usei <code>sudo rm -rf /var/lib/ldap/*.mdb</code>. O comando não reclamou nem apagou nada: quem expande o <code>*</code> é o usuário comum, que não enxerga aquela pasta. O <code>slapadd</code> falhou logo depois, porque os dados antigos continuavam lá.</li>
+<li>Sem o <code>chown</code>, os arquivos ficam em nome do <code>root</code>, e o serviço não sobe.</li>
+</ul>
+<h2 id="openldap-active-directory-ou-outro">OpenLDAP, Active Directory ou outro?</h2>
+<div class="cdx-abnt cdx-abnt-quadro">
+<div class="cdx-abnt-titulo"><strong>Quadro 5</strong> – Por onde começar</div>
+<div class="cdx-tabela"><div class="cdx-tabela-rolagem"><table>
+<thead>
+<tr>
+<th>Situação</th>
+<th>Caminho</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Muitas máquinas Windows para administrar</td>
+<td><a href="https://cod3x.net/windows-server-2008-active-directory/">Active Directory</a>, que cuida também das políticas e do login nas máquinas</td>
+</tr>
+<tr>
+<td>Já existe um Active Directory e chegou um servidor Linux</td>
+<td><a href="https://cod3x.net/windows-server-2008-ubuntu-dominio/">Colocar o Linux no domínio</a>, sem criar outro diretório</td>
+</tr>
+<tr>
+<td>Servidores Linux e sistemas web, sem domínio Windows</td>
+<td>OpenLDAP: leve (aqui, usou cerca de 15 MB de memória), mas você cuida do esquema, das regras e das telas</td>
+</tr>
+<tr>
+<td>Um login só, com <a class="cdx-termo" href="https://cod3x.net/glossario/mfa/" data-def="Login que exige duas ou mais provas de tipos diferentes, como a senha e um código gerado no celular. Com duas provas, também é chamado de 2FA ou verificação em duas etapas." data-termo="mfa">segundo fator</a>, para sistemas web</td>
+<td>Um provedor de identidade, como o <a href="https://cod3x.net/keycloak-docker-sso/">Keycloak</a>, que pode <a href="https://cod3x.net/openldap-sssd-replicacao-keycloak/">buscar as contas em um diretório LDAP</a></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="cdx-abnt-fonte"><strong>Fonte:</strong> elaborado pelo autor (2026).</div>
+</div>
+<p>O cuidado com o TLS vale também para o Active Directory. Em implantações novas, o Windows Server 2025 exige a assinatura do LDAP e, com isso, recusa o login simples sem cifra. Mas a assinatura não esconde a senha: no login simples, só o TLS faz isso (MICROSOFT, 2026).</p>
+<h2 id="antes-de-usar-de-verdade">Antes de usar de verdade</h2>
+<div class="cdx-lista cdx-lista-checkbox" style="--cdx-lista-ico:url(&quot;data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%203H7a4%204%200%200%200-4%204v10a4%204%200%200%200%204%204h10a4%204%200%200%200%204-4v-5%22%2F%3E%3Cpath%20stroke-width%3D%223.25%22%20d%3D%22m7.5%2011%204%204%209.5-9.5%22%2F%3E%3C%2Fsvg%3E&quot;)">
+<ul>
+<li>Todo sistema usa StartTLS obrigatório ou LDAPS, com a verificação do certificado ligada.</li>
+<li>O servidor recusa login sem TLS.</li>
+<li>As portas 389 e 636 só são alcançadas pelos sistemas que precisam delas, nunca pela internet.</li>
+<li>O visitante não lê nada, e as regras foram conferidas com o <code>slapacl</code>.</li>
+<li>Cada sistema tem a própria conta de consulta, sem permissão de escrita.</li>
+<li>A senha do administrador não está em nenhum sistema.</li>
+<li>O backup da configuração e dos dados é automático, e a restauração já foi testada.</li>
+<li>Há um segundo servidor com uma cópia do diretório. Se o único parar, os logins que dependem dele param junto.</li>
+<li>A data de validade do certificado tem um alerta.</li>
+</ul>
+</div>
+<div class="cdx-dica cdx-dica--anotacao"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">Resumo</strong>
+<ul>
+<li>LDAP é o protocolo; OpenLDAP e Active Directory são servidores que o atendem.</li>
+<li>O DN é o caminho de uma entrada, lido da direita para a esquerda.</li>
+<li>As classes dizem quais atributos a entrada pode ter e quais são obrigatórios.</li>
+<li>Uma busca é feita de base, alcance e filtro.</li>
+<li>O sistema procura a pessoa com a conta de consulta, descobre o DN e tenta entrar com a senha digitada.</li>
+<li>Sem TLS, a senha passa legível, e quem garante a proteção é o cliente.</li>
+<li>As regras de acesso param na primeira que serve: as específicas vêm antes das gerais.</li>
+</ul>
+</div></div>
+<h2 id="leitura-complementar">Leitura complementar</h2>
+<ul>
+<li><a href="https://cod3x.net/openldap-sssd-replicacao-keycloak/">OpenLDAP na prática: login no Linux, segundo servidor e Keycloak com as mesmas contas</a></li>
+<li><a href="https://cod3x.net/aaa/">AAA: autenticação, autorização e contabilização, com exemplos de um laboratório real</a></li>
+<li><a href="https://cod3x.net/packetfence-portal-visitantes/">PacketFence: portal de visitantes com registro por e-mail, do zero</a>, para o Wi-Fi de quem não tem conta no diretório</li>
+<li><a href="https://cod3x.net/single-sign-on-sso/">Single Sign-On (SSO): como funciona, protocolos e cuidados</a></li>
+<li><a href="https://cod3x.net/keycloak-docker-sso/">Keycloak na prática: SSO para três sistemas com Docker</a></li>
+<li><a href="https://cod3x.net/proxy-reverso-https-docker/">Proxy reverso com HTTPS no Docker: Caddy, CA local, cabeçalhos X-Forwarded e reload</a></li>
+<li>O livro <em>OpenLDAP ultimate</em> (GIL, 2015), em português e com licença livre. É de 2015, então confira os comandos na documentação atual.</li>
+</ul>
+<h2 id="referencias">Referências</h2>
+<p>CANONICAL. <strong>LDAP and Transport Layer Security (TLS)</strong>. [<em>S. l.</em>]: Ubuntu Server documentation, 2026. Disponível em: <a href="https://ubuntu.com/server/docs/how-to/openldap/ldap-and-tls/">https://ubuntu.com/server/docs/how-to/openldap/ldap-and-tls/</a>. Acesso em: 13 dez. 2026.</p>
+<p>GIL, Anahuac de Paula. <strong>OpenLDAP ultimate</strong>. Porto Alegre: Buqui, 2015. Disponível em: <a href="https://commons.wikimedia.org/wiki/File:Openldap_Ultimate.pdf">https://commons.wikimedia.org/wiki/File:Openldap_Ultimate.pdf</a>. Acesso em: 13 dez. 2026.</p>
+<p>GOOD, G. <strong>RFC 2849</strong>: the LDAP Data Interchange Format (LDIF): technical specification. [<em>S. l.</em>]: IETF, jun. 2000. Disponível em: <a href="https://www.rfc-editor.org/rfc/rfc2849">https://www.rfc-editor.org/rfc/rfc2849</a>. Acesso em: 13 dez. 2026.</p>
+<p>HARRISON, R. (ed.). <strong>RFC 4513</strong>: Lightweight Directory Access Protocol (LDAP): authentication methods and security mechanisms. [<em>S. l.</em>]: IETF, jun. 2006. Disponível em: <a href="https://www.rfc-editor.org/rfc/rfc4513">https://www.rfc-editor.org/rfc/rfc4513</a>. Acesso em: 13 dez. 2026.</p>
+<p>MICROSOFT. <strong>LDAP signing overview for Active Directory Domain Services</strong>. [<em>S. l.</em>]: Microsoft Learn, 2026. Disponível em: <a href="https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing">https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing</a>. Acesso em: 13 dez. 2026.</p>
+<p>OPENLDAP. <strong>OpenLDAP software 2.6 administrator’s guide</strong>. [<em>S. l.</em>]: OpenLDAP Foundation, 2026. Disponível em: <a href="https://www.openldap.org/doc/admin26/">https://www.openldap.org/doc/admin26/</a>. Acesso em: 13 dez. 2026.</p>
+<p>SCIBERRAS, A. (ed.). <strong>RFC 4519</strong>: Lightweight Directory Access Protocol (LDAP): schema for user applications. [<em>S. l.</em>]: IETF, jun. 2006. Disponível em: <a href="https://www.rfc-editor.org/rfc/rfc4519">https://www.rfc-editor.org/rfc/rfc4519</a>. Acesso em: 13 dez. 2026.</p>
+<p>SERMERSHEIM, J. (ed.). <strong>RFC 4511</strong>: Lightweight Directory Access Protocol (LDAP): the protocol. [<em>S. l.</em>]: IETF, jun. 2006. Disponível em: <a href="https://www.rfc-editor.org/rfc/rfc4511">https://www.rfc-editor.org/rfc/rfc4511</a>. Acesso em: 13 dez. 2026.</p>
+<p>SMITH, M. <strong>RFC 2798</strong>: definition of the inetOrgPerson LDAP object class. [<em>S. l.</em>]: IETF, abr. 2000. Disponível em: <a href="https://www.rfc-editor.org/rfc/rfc2798">https://www.rfc-editor.org/rfc/rfc2798</a>. Acesso em: 13 dez. 2026.</p>
+<p>ZEILENGA, K. (ed.). <strong>RFC 4514</strong>: Lightweight Directory Access Protocol (LDAP): string representation of distinguished names. [<em>S. l.</em>]: IETF, jun. 2006. Disponível em: <a href="https://www.rfc-editor.org/rfc/rfc4514">https://www.rfc-editor.org/rfc/rfc4514</a>. Acesso em: 13 dez. 2026.</p>
+</div>
+</div>
+<p class="fim">Dúvidas e comentários: <a href="https://cod3x.net/ldap-openldap/#comments">no post original</a>.</p>
+</article>
+</main>
+<footer class="rodape">Hélio Andrade · Publicado originalmente em <a href="https://cod3x.net/">cod3x.net</a></footer>
+</body>
+</html>

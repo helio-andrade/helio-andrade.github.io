@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fibre Channel: como funciona a rede de uma SAN – Hélio Andrade</title>
+<meta name="description" content="Entenda as peças de uma SAN Fibre Channel, os nomes WWPN e FCID, o login na malha, os tipos de porta, as velocidades e os créditos de buffer.">
+<link rel="canonical" href="https://cod3x.net/fibre-channel-san/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Fibre Channel: como funciona a rede de uma SAN">
+<meta property="og:description" content="Entenda as peças de uma SAN Fibre Channel, os nomes WWPN e FCID, o login na malha, os tipos de porta, as velocidades e os créditos de buffer.">
+<meta property="og:url" content="https://helio-andrade.github.io/posts/fibre-channel-san/">
+<meta property="og:image" content="https://helio-andrade.github.io/posts/fibre-channel-san/img/arm5-capa-f32053.webp">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<script>try{if(localStorage.getItem('tema')==='claro')document.documentElement.dataset.tema='claro'}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=VT323&display=swap">
+<link rel="stylesheet" href="../../posts/estatico/site.css?v=e8d1ed81">
+<script src="../../posts/estatico/site.js?v=e8d1ed81" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="topo"><div class="topo-in"><a class="marca" href="../../">Hélio Andrade</a><nav><a href="../../posts/">Posts</a><a href="https://cod3x.net/">cod3x.net</a><button type="button" id="tema">Tema claro</button></nav></div></header>
+<main id="conteudo">
+<article>
+<h1>Fibre Channel: como funciona a rede de uma SAN</h1>
+<p class="dados"><time datetime="2026-12-15">15 dez. 2026</time> · <a href="https://cod3x.net/fibre-channel-san/">versão original no cod3x.net</a></p>
+<details class="indice"><summary>Neste post</summary><ol><li><a href="#o-que-e-fibre-channel">O que é Fibre Channel</a></li><li><a href="#as-pecas-de-uma-san-fibre-channel">As peças de uma SAN Fibre Channel</a></li><li><a href="#os-nomes-de-uma-porta-wwnn-wwpn-e-fcid">Os nomes de uma porta: WWNN, WWPN e FCID</a></li><li><a href="#como-uma-porta-entra-na-malha">Como uma porta entra na malha</a></li><li><a href="#tipos-de-porta-n-f-e-e">Tipos de porta: N, F e E</a></li><li><a href="#os-cinco-niveis-do-fibre-channel">Os cinco níveis do Fibre Channel</a></li><li><a href="#as-velocidades-de-cada-geracao">As velocidades de cada geração</a></li><li><a href="#creditos-de-buffer-por-que-o-fibre-channel-nao-descarta-quadros">Créditos de buffer: por que o Fibre Channel não descarta quadros</a></li><li><a href="#topologias">Topologias</a></li><li><a href="#leitura-complementar">Leitura complementar</a></li><li><a href="#referencias">Referências</a></li></ol></details>
+<div class="prosa">
+<div class="tdb-block-inner td-fix-index"><p>No post <a href="https://cod3x.net/das-nas-san/">DAS, NAS e SAN</a>, a <a class="cdx-termo" href="https://cod3x.net/glossario/san/" data-def="Rede feita para transportar dados entre servidores e equipamentos de armazenamento. Em geral entrega blocos, e o servidor enxerga um disco." data-termo="san">SAN</a> apareceu como uma rede própria, feita só para levar blocos de disco entre os servidores e o storage. Na maior parte dos data centers que usam SAN, essa rede é <strong>Fibre Channel</strong>: placas, cabos e switches que não se misturam com a rede Ethernet da empresa.</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 1</strong> – Cabos de fibra multimodo com conector LC encaixados nos transceptores de um equipamento</div>
+<p><a href="img/arm5-capa-f32053.webp"><img width="1400" height="933" src="img/arm5-capa-f32053.webp" alt="Close de cabos de fibra óptica cor de água com conectores LC brancos e amarelos, encaixados em transceptores de um equipamento de rede de chassi laranja"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> <a href="https://www.pexels.com/photo/fiber-optic-switch-with-bright-connectors-in-studio-4373997/">Brett Sayles</a> (2020), Pexels, <a href="https://www.pexels.com/pt-br/licenca/">licença do Pexels</a>.</figcaption></figure>
+<p><span id="more-23635"></span></p>
+<div class="cdx-obj"><div class="cdx-obj-tit"><span>Objetivos de aprendizagem</span></div><p class="cdx-obj-sub">Ao final deste post, você vai saber:</p><ul>
+<li>quais são as peças de uma SAN Fibre Channel e o que cada uma faz;</li>
+<li>o que são WWNN, WWPN e FCID, e para que serve cada um;</li>
+<li>como uma porta entra na malha antes de ler o primeiro bloco;</li>
+<li>a diferença entre portas N, F e E, e o que o NPIV muda;</li>
+<li>os cinco níveis do Fibre Channel e as velocidades de cada geração;</li>
+<li>por que o Fibre Channel espera, em vez de descartar quadros, quando a rede enche;</li>
+<li>as topologias e por que se usam duas malhas separadas.</li>
+</ul></div>
+<h2 id="o-que-e-fibre-channel">O que é Fibre Channel</h2>
+<p>Fibre Channel é um conjunto de normas para ligar servidores a equipamentos de armazenamento em alta velocidade. As normas são escritas pelo comitê T11, do INCITS, e publicadas como padrões ANSI (TATE <em>et al.</em>, 2017). O nome usa a grafia britânica, <em>fibre</em>, de propósito: o padrão também funciona em cobre, e o comitê não quis amarrar o nome à fibra óptica.</p>
+<p>Em uma SAN Fibre Channel, o servidor não fala TCP/IP com o storage. Ele manda comandos de disco, os mesmos comandos SCSI que mandaria a um disco instalado dentro dele, só que embrulhados em quadros Fibre Channel. Desde a norma FC-NVMe (INCITS 540), a mesma rede também leva comandos NVMe, usados pelos discos SSD mais rápidos, ao lado dos comandos SCSI (CISCO, 2021).</p>
+<p>Essa separação é a principal razão para escolher Fibre Channel. A rede de armazenamento não divide switches com o tráfego de usuários, não sofre com uma tempestade de broadcast da rede local e não depende do TCP para recuperar pacotes perdidos.</p>
+<h2 id="as-pecas-de-uma-san-fibre-channel">As peças de uma SAN Fibre Channel</h2>
+<p>A Figura 2 mostra o caminho de um bloco de disco, do servidor até o storage. São quatro peças:</p>
+<ul>
+<li><strong>Placa HBA</strong> (<em>host bus adapter</em>): a placa instalada no slot PCIe do servidor. Ela faz para o Fibre Channel o que a placa de rede faz para a Ethernet. Os fabricantes mais comuns são a Marvell, com a linha QLogic, e a Broadcom, com a linha Emulex;</li>
+<li><strong>Transceptor</strong>: o módulo que transforma o sinal elétrico em luz. Em geral é um SFP encaixado na porta da HBA ou do switch, e precisa ser da mesma velocidade da porta;</li>
+<li><strong>Cabo de fibra</strong>: um par de fibras com conector LC duplex. Uma fibra envia e a outra recebe. Dentro do data center, o mais comum é a fibra multimodo OM3 ou OM4, de capa cor de água. Para distâncias de quilômetros, usa-se fibra monomodo, de capa amarela;</li>
+<li><strong>Switch Fibre Channel</strong>: liga as HBAs às portas do storage. Os modelos de borda têm de 24 a 96 portas, em uma ou duas unidades de rack. Os <em>directors</em> são chassis com lâminas de portas, controladoras duplicadas e centenas de portas.</li>
+</ul>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 2</strong> – As peças de uma SAN Fibre Channel</div>
+<p><a href="img/arm5-pecas-004303.webp"><img loading="lazy" width="1392" height="920" src="img/arm5-pecas-004303.webp" alt="Diagrama isométrico: uma placa HBA de duas portas, com um transceptor em cada porta, ligada por cabos de fibra a um switch Fibre Channel, que se liga às portas de destino de um storage"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Na Figura 3, as mesmas peças aparecem em fotos reais. Os modelos das fotos são de gerações anteriores, de 8 e 16 Gb, mas as atuais têm a mesma forma.</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 3</strong> – As mesmas peças em fotos reais</div>
+<p><a href="img/arm5-pecas-reais-0c4f2c.webp"><img loading="lazy" width="1392" height="1122" src="img/arm5-pecas-reais-0c4f2c.webp" alt="Quatro fotos: A, uma placa HBA QLogic de 16 Gb com duas portas e os transceptores encaixados; B, um transceptor SFP+ de 16 Gb com a etiqueta da QLogic; C, dois cordões de fibra com conector LC duplex, um amarelo monomodo e um laranja multimodo; D, dois switches Fibre Channel de 8 Gb num rack, com fibras cor de água ligadas"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> A: <a href="https://commons.wikimedia.org/wiki/File:Qlogic_qle2672-ck.jpg">Dmitry Nosachev</a> (2018), Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; B: <a href="https://commons.wikimedia.org/wiki/File:QLogic_FC_transceiver_1.jpg">Antonio Kless</a> (2017), Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; C: <a href="https://commons.wikimedia.org/wiki/File:Cordons_monomode-multimode_LC.JPG">Christophe.Finot</a> (2014), Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>; D: <a href="https://www.flickr.com/photos/seeweb/8007925111">Seeweb</a> (2012), Flickr, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>. Fotos recortadas e reduzidas pelo autor; a montagem segue a licença <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</figcaption></figure>
+<p>O storage, do outro lado, também tem portas Fibre Channel nas controladoras. Para a malha, cada uma dessas portas é igual à porta de uma HBA: só muda o papel. A porta da HBA é o <strong>iniciador</strong> (<em>initiator</em>), que faz os pedidos. A porta do storage é o <strong>destino</strong> (<em>target</em>), que responde.</p>
+<h2 id="os-nomes-de-uma-porta-wwnn-wwpn-e-fcid">Os nomes de uma porta: WWNN, WWPN e FCID</h2>
+<p>Na rede Ethernet, cada placa tem um endereço MAC gravado de fábrica e recebe um endereço IP para conversar. No Fibre Channel, a ideia é parecida, com três nomes (Figura 4):</p>
+<ul>
+<li><strong>WWNN</strong> (<em>world wide node name</em>): o nome do equipamento, por exemplo, da placa HBA. Tem 64 bits. Na prática, muitas HBAs mostram um WWNN diferente em cada porta;</li>
+<li><strong>WWPN</strong> (<em>world wide port name</em>): o nome de cada porta. Também tem 64 bits e é único no mundo. Uma HBA de duas portas tem um WWNN e dois WWPNs;</li>
+<li><strong>FCID</strong> (<em>Fibre Channel ID</em>): o endereço de 24 bits que o switch entrega à porta quando ela entra na malha. É ele que vai no cabeçalho de cada quadro.</li>
+</ul>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 4</strong> – Os nomes de uma porta Fibre Channel</div>
+<p><a href="img/arm5-nomes-69b004.webp"><img loading="lazy" width="1392" height="1120" src="img/arm5-nomes-69b004.webp" alt="Placa HBA de duas portas com o WWPN de cada porta e o WWNN da placa ao lado; embaixo, o FCID 0A0100 dividido em três partes: domínio 0A, área 01 e porta 00"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>O WWPN é escrito como oito pares de dígitos hexadecimais separados por dois-pontos, como <code>10:00:00:10:9b:12:34:56</code>. O FCID se divide em três bytes: o <strong>domínio</strong>, que identifica o switch, a <strong>área</strong>, que em geral identifica a porta do switch, e a <strong>porta</strong>, que separa vários dispositivos ligados na mesma porta física. Cada switch de uma malha recebe um número de domínio diferente, de 1 a 239 (BROADCOM, 2025).</p>
+<p>A divisão de trabalho entre os dois nomes é importante. O switch usa o FCID para encaminhar os quadros. O administrador usa o WWPN para dizer quem pode conversar com quem, porque o WWPN acompanha a placa, mesmo que o cabo mude de porta. Esse é o assunto do post <a href="https://cod3x.net/zoneamento-lun-masking/">Zoneamento e LUN masking em SAN Fibre Channel</a>, a continuação deste.</p>
+<h2 id="como-uma-porta-entra-na-malha">Como uma porta entra na malha</h2>
+<p>Antes de ler o primeiro bloco, a porta da HBA faz três logins, mostrados na Figura 5:</p>
+<ol>
+<li><strong>FLOGI</strong> (<em>fabric login</em>): a porta se apresenta ao switch, informa o WWPN e recebe o FCID. O pedido vai para o endereço reservado FFFFFE, o servidor de login da malha, e sai com o endereço de origem 000000, porque a porta ainda não tem um;</li>
+<li><strong>Servidor de nomes</strong>: a porta faz login no endereço FFFFFC, registra o que ela é (iniciador ou destino, SCSI ou NVMe) e pergunta quais portas de destino existem. A resposta traz só as portas que estão na mesma zona que ela;</li>
+<li><strong>PLOGI e PRLI</strong>: a porta faz login direto na porta do storage (PLOGI) e, em seguida, as duas combinam o protocolo que vão usar (PRLI): FCP, que leva SCSI, ou FC-NVMe (TATE <em>et al.</em>, 2017).</li>
+</ol>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 5</strong> – Como uma porta entra na malha</div>
+<p><a href="img/arm5-login-2e67ce.webp"><img loading="lazy" width="1392" height="1556" src="img/arm5-login-2e67ce.webp" alt="Diagrama de sequência entre a porta da HBA, o switch e a porta do storage: FLOGI e resposta com o FCID; login e consulta ao servidor de nomes, que devolve a lista de portas da mesma zona; PLOGI e PRLI até a porta do storage, com a resposta de pronto"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Quando alguma coisa muda na malha, como uma porta nova ou um cabo desligado, o switch avisa as portas interessadas com uma mensagem chamada RSCN. Elas consultam de novo o servidor de nomes e atualizam a lista de destinos.</p>
+<h2 id="tipos-de-porta-n-f-e-e">Tipos de porta: N, F e E</h2>
+<p>No Fibre Channel, cada ponta do cabo tem um papel, e o papel aparece no nome da porta (Figura 6):</p>
+<ul>
+<li><strong>N_Port</strong> (<em>node port</em>): a porta de um nó, isto é, da HBA do servidor ou da controladora do storage;</li>
+<li><strong>F_Port</strong> (<em>fabric port</em>): a porta do switch onde se liga um N_Port;</li>
+<li><strong>E_Port</strong> (<em>expansion port</em>): a porta do switch ligada a outro switch. O cabo entre duas E_Ports se chama <strong>ISL</strong> (<em>inter-switch link</em>).</li>
+</ul>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 6</strong> – Tipos de porta numa malha de núcleo e borda</div>
+<p><a href="img/arm5-portas-d67411.webp"><img loading="lazy" width="1392" height="1104" src="img/arm5-portas-d67411.webp" alt="Diagrama isométrico: dois servidores ligados a dois switches de borda por portas N e F; os switches de borda ligados a um director por ISLs, com portas E nas duas pontas; o storage ligado ao director por portas F e N"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>As portas dos switches atuais se configuram sozinhas: o switch percebe o que foi ligado e assume o papel certo. Em uma malha pequena, um ou dois switches bastam. Em uma malha grande, os servidores ficam em switches de <strong>borda</strong>, e o storage, em um <strong>núcleo</strong>, quase sempre um director. Assim, o caminho entre qualquer servidor e o storage passa por um ISL só.</p>
+<h3 id="npiv-varios-wwpns-na-mesma-porta">NPIV: vários WWPNs na mesma porta</h3>
+<p>Em um servidor com <a class="cdx-termo" href="https://cod3x.net/glossario/maquina-virtual/" data-def="Computador simulado por software, com processador, memória, disco e placas de rede virtuais, que roda o seu próprio sistema operacional dentro de outro computador." data-termo="maquina-virtual">máquinas virtuais</a>, todas as VMs dividem a mesma HBA. Sem ajuda, o storage enxergaria um só WWPN e não teria como dar um disco diferente a cada VM. O <strong>NPIV</strong> (<em>N_Port ID virtualization</em>) resolve isso: a porta física faz um login para si e mais um login para cada WWPN virtual, e cada login recebe o próprio FCID (Figura 7). No Linux, essas portas virtuais aparecem como <em>vports</em> da HBA (THE LINUX KERNEL DOCUMENTATION, 2026).</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 7</strong> – NPIV: vários WWPNs numa porta só</div>
+<p><a href="img/arm5-npiv-5eb68a.webp"><img loading="lazy" width="1392" height="952" src="img/arm5-npiv-5eb68a.webp" alt="Diagrama isométrico: um servidor com três VMs, cada uma com o próprio WWPN virtual, ligado por uma só fibra a um switch, que vê quatro WWPNs na mesma porta, e a um storage"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>Com NPIV, cada VM pode ter a própria zona e as próprias LUNs. A mesma ideia aparece nos switches em modo <em>access gateway</em> (Brocade) ou NPV (Cisco): o switch de borda repassa os logins dos servidores para o núcleo, sem virar um domínio a mais na malha (CISCO, 2024).</p>
+<h2 id="os-cinco-niveis-do-fibre-channel">Os cinco níveis do Fibre Channel</h2>
+<p>O Fibre Channel é descrito em cinco níveis, de FC-0 a FC-4 (Figura 8). Eles não seguem as sete camadas do modelo OSI, mas a ideia é a mesma: cada nível cuida de uma parte do trabalho e usa o que está embaixo.</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 8</strong> – Os cinco níveis do Fibre Channel</div>
+<p><a href="img/arm5-niveis-4e5876.webp"><img loading="lazy" width="1392" height="912" src="img/arm5-niveis-4e5876.webp" alt="Pilha isométrica de cinco blocos, de FC-0 embaixo a FC-4 em cima, com a função de cada nível: físico, codificação, quadros e controle de fluxo, serviços comuns e mapeamento"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<ul>
+<li><strong>FC-0</strong>: o meio físico. Cabo, conector, transceptor e velocidade;</li>
+<li><strong>FC-1</strong>: a codificação, que transforma os bits em sinal e detecta erros. As gerações antigas usavam a codificação 8b/10b; as novas trocaram por codificações mais eficientes, e a partir de 64GFC o sinal passou a ter quatro níveis (PAM-4), com dois bits por símbolo (FCIA, 2023);</li>
+<li><strong>FC-2</strong>: monta os quadros, cuida dos logins e do controle de fluxo por créditos. É o coração do protocolo;</li>
+<li><strong>FC-3</strong>: serviços comuns a várias portas do mesmo nó. Na prática, quase não aparece;</li>
+<li><strong>FC-4</strong>: o mapeamento dos protocolos de cima. O <strong>FCP</strong> leva comandos SCSI, e o <strong>FC-NVMe</strong> leva comandos NVMe.</li>
+</ul>
+<h2 id="as-velocidades-de-cada-geracao">As velocidades de cada geração</h2>
+<p>A velocidade de uma porta Fibre Channel é dada em GFC (<em>gigabit Fibre Channel</em>). O número é um nome comercial: a taxa real no cabo é um pouco diferente. A FCIA, associação que divulga o padrão, mantém o mapa das gerações, resumido no Quadro 1 (FCIA, 2023).</p>
+<div class="cdx-abnt cdx-abnt-quadro">
+<div class="cdx-abnt-titulo"><strong>Quadro 1</strong> – As gerações do Fibre Channel</div>
+<div class="cdx-tabela"><div class="cdx-tabela-rolagem"><table>
+<thead>
+<tr>
+<th>Geração</th>
+<th>Vazão de referência (MB/s, somando os dois sentidos)</th>
+<th>Norma concluída</th>
+<th>No mercado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8GFC</td>
+<td>1.600</td>
+<td>2006</td>
+<td>2008</td>
+</tr>
+<tr>
+<td>16GFC</td>
+<td>3.200</td>
+<td>2009</td>
+<td>2011</td>
+</tr>
+<tr>
+<td>32GFC</td>
+<td>6.400</td>
+<td>2013</td>
+<td>2016</td>
+</tr>
+<tr>
+<td>64GFC</td>
+<td>12.800</td>
+<td>2017</td>
+<td>2020</td>
+</tr>
+<tr>
+<td>128GFC</td>
+<td>24.850</td>
+<td>2022</td>
+<td>2024</td>
+</tr>
+<tr>
+<td>256GFC</td>
+<td>49.700</td>
+<td>2025</td>
+<td>conforme a demanda</td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="cdx-abnt-fonte"><strong>Fonte:</strong> adaptado de FCIA (2023).</div>
+</div>
+<p>Duas regras ajudam na hora de comprar. Primeira: uma porta aceita a própria velocidade e pelo menos as duas gerações anteriores (FCIA, 2023). Uma HBA de 32GFC conversa com um switch de 16GFC ou de 8GFC, mas não com um de 4GFC. Segunda: o transceptor precisa ser da velocidade da porta, ou mais rápido, e do tipo de fibra usada.</p>
+<h2 id="creditos-de-buffer-por-que-o-fibre-channel-nao-descarta-quadros">Créditos de buffer: por que o Fibre Channel não descarta quadros</h2>
+<p>Uma rede Ethernet comum envia primeiro e resolve o problema depois. Se a fila de saída de um switch encher, ele descarta o quadro que não cabe, e o TCP, lá no servidor, percebe a falta e manda de novo. Para uma página web, tudo bem. Para um banco de dados esperando um bloco de disco, cada reenvio é um atraso.</p>
+<p>O Fibre Channel faz o contrário: só envia o que o outro lado tem espaço para guardar (Figura 9). No login, as duas pontas de cada cabo combinam quantos quadros cabem no buffer de quem recebe. Esse número é o <strong>crédito</strong> (<em>buffer-to-buffer credit</em>). A cada quadro enviado, quem envia gasta um crédito. A cada quadro que sai do buffer, quem recebe devolve um sinal chamado R_RDY, e o crédito volta. Com o crédito em zero, a porta espera.</p>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 9</strong> – Créditos de buffer: por que o Fibre Channel não descarta</div>
+<p><a href="img/arm5-credito-4592e8.webp"><img loading="lazy" width="1392" height="1212" src="img/arm5-credito-4592e8.webp" alt="Dois quadros. No de cima, um servidor envia três quadros a um switch Fibre Channel, gasta os três créditos e espera o R_RDY de volta; nada se perde. No de baixo, um servidor envia quatro quadros a um switch Ethernet com a fila cheia, e o último é descartado"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<p>O efeito é uma rede que não perde quadros por falta de espaço no buffer e que mantém a latência estável. Isso não quer dizer que nenhum quadro some: um switch ainda descarta o quadro que fica preso tempo demais esperando a vez, e conta esses descartes por porta, no contador <code>disc_c3</code> do comando <code>porterrshow</code> da Brocade (BROADCOM, 2025). O preço aparece em links longos: a luz leva tempo para ir e voltar, e o crédito também. O Redbook da IBM calcula pelo menos 50 créditos para um link de 100 km com quadros de 2 KB (TATE <em>et al.</em>, 2017), e os switches têm uma configuração própria para isso.</p>
+<p>O outro lado da moeda é o <strong>dispositivo lento</strong>. Uma HBA com defeito, ou um servidor sobrecarregado, demora a devolver os créditos. A porta do switch que fala com ele fica parada, esperando, e o atraso pode subir pelos ISLs até atingir servidores que não têm nada a ver com o problema. Os switches atuais detectam esse caso e isolam a porta.</p>
+<h2 id="topologias">Topologias</h2>
+<p>O Fibre Channel prevê três formas de ligar os equipamentos (Figura 10):</p>
+<ul>
+<li><strong>Ponto a ponto</strong>: a HBA ligada direto à porta do storage, sem switch. Serve para um ou dois servidores, mas cada porta do storage atende um só servidor;</li>
+<li><strong>Loop arbitrado</strong> (FC-AL): os equipamentos formam um anel e dividem a mesma banda, com uma disputa para ver quem fala. Foi comum nos anos 1990 e 2000, inclusive dentro das gavetas de discos. As HBAs de 16GFC ou mais só o aceitam forçadas a 8GFC ou menos (ORACLE, [20–]);</li>
+<li><strong>Malha comutada</strong> (<em>switched fabric</em>): todos ligados a switches, e cada par conversa na velocidade cheia da porta. É o padrão atual.</li>
+</ul>
+<figure class="wp-caption aligncenter cdx-figura" style="width: 696px; max-width: 100%;">
+<div class="cdx-figura-titulo"><strong>Figura 10</strong> – As três topologias do Fibre Channel</div>
+<p><a href="img/arm5-topos-836b08.webp"><img loading="lazy" width="1392" height="968" src="img/arm5-topos-836b08.webp" alt="Três quadros: ponto a ponto, com um servidor ligado direto a um storage; loop arbitrado, com servidores e um storage num anel de fibra; malha comutada, com três servidores e um storage ligados a um switch"></a></p><figcaption class="wp-caption-text"><strong>Fonte:</strong> elaborada pelo autor (2026).</figcaption></figure>
+<h3 id="duas-malhas-e-nao-uma">Duas malhas, e não uma</h3>
+<p>O Redbook da IBM é direto: em data centers reais, ter duas malhas é essencial (TATE <em>et al.</em>, 2017). Uma SAN bem montada tem duas malhas que não se ligam uma à outra, chamadas de malha A e malha B. Cada servidor tem duas portas de HBA, uma em cada malha, e cada controladora do storage também tem portas nas duas. O sistema operacional enxerga o mesmo disco pelos dois caminhos e usa o <em>multipath</em> para juntá-los em um só. A Figura 7 do post <a href="https://cod3x.net/das-nas-san/#dois-caminhos-ate-o-disco">DAS, NAS e SAN</a> mostra essa montagem.</p>
+<p>Com as duas malhas, uma falha de cabo, de HBA, de transceptor ou de switch derruba só metade dos caminhos. Também é possível atualizar o firmware de uma malha inteira com a outra em uso. É por isso que as malhas não se ligam: um erro de configuração em uma delas não chega à outra.</p>
+<div class="cdx-dica cdx-dica--anotacao"><span class="cdx-dica-icone" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></span><div class="cdx-dica-corpo"><strong class="cdx-dica-titulo">Resumo</strong>
+<ul>
+<li>Fibre Channel é uma rede própria para armazenamento, com HBAs, transceptores, fibras e switches separados da rede Ethernet.</li>
+<li>Cada porta tem um WWPN fixo, de 64 bits, e recebe do switch um FCID de 24 bits no login.</li>
+<li>Antes de ler o primeiro bloco, a porta faz login na malha (FLOGI), no servidor de nomes e na porta do storage (PLOGI e PRLI).</li>
+<li>N_Port é a porta do servidor ou do storage, F_Port é a porta do switch que a recebe, e E_Port liga dois switches por um ISL.</li>
+<li>O NPIV deixa várias VMs usarem a mesma porta física, cada uma com o próprio WWPN.</li>
+<li>O FCP leva SCSI e o FC-NVMe leva NVMe, na mesma malha.</li>
+<li>Os créditos de buffer fazem o Fibre Channel esperar em vez de descartar quadros por falta de espaço.</li>
+<li>A malha comutada é o padrão atual, montada em duas malhas independentes, A e B.</li>
+</ul>
+</div></div>
+<aside class="cdx-qi"><a class="cdx-qi-link" href="https://qi.cod3x.net/cadernos/26" target="_blank" rel="noopener"><span class="cdx-qi-icone" aria-hidden="true">Q<span>!</span></span><span class="cdx-qi-cab"><span class="cdx-qi-rotulo">Questões de concursos</span><span class="cdx-qi-titulo">Teste o que aprendeu sobre Fibre Channel</span><span class="cdx-qi-texto">144 questões com gabarito: peças, nomes, portas, topologias, zoneamento e a comparação com FCoE e iSCSI.</span></span><span class="cdx-qi-botao">Resolver no Q!<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg><span class="cdx-qi-so-leitor"> (abre em outra aba)</span></span></a></aside>
+<h2 id="leitura-complementar">Leitura complementar</h2>
+<ul>
+<li><a href="https://cod3x.net/zoneamento-lun-masking/">Zoneamento e LUN masking em SAN Fibre Channel</a></li>
+<li><a href="https://cod3x.net/das-nas-san/">DAS, NAS e SAN: diferenças, protocolos e como escolher</a></li>
+<li><a href="https://cod3x.net/iscsi-nfs-ubuntu-virtualbox/">iSCSI e NFS na prática: storage com Ubuntu Server no VirtualBox</a></li>
+<li><a href="https://cod3x.net/storage-e-backup/">Storage e backup: o que são, diferenças e modelos reais</a></li>
+<li><a href="https://cod3x.net/veeam-backup-replication/">Veeam Backup &amp; Replication: componentes, equipamentos e três projetos</a></li>
+</ul>
+<h2 id="referencias">Referências</h2>
+<p>BROADCOM. <strong>Brocade Fabric OS Command Reference Manual, 9.2.x</strong>: switchShow, portErrShow. San Jose: Broadcom, 2025. Disponível em: <a href="https://techdocs.broadcom.com/us/en/fibre-channel-networking/fabric-os/fabric-os-commands/9-2-x/Fabric-OS-Commands.html">https://techdocs.broadcom.com/us/en/fibre-channel-networking/fabric-os/fabric-os-commands/9-2-x/Fabric-OS-Commands.html</a>. Acesso em: 15 dez. 2026.</p>
+<p>CISCO SYSTEMS. <strong>NVMe and NVMe over Fibre Channel solution overview</strong>. San Jose: Cisco, 2021. Disponível em: <a href="https://www.cisco.com/c/en/us/products/collateral/servers-unified-computing/ucs-c-series-rack-servers/solution-overview-c22-740196.html">https://www.cisco.com/c/en/us/products/collateral/servers-unified-computing/ucs-c-series-rack-servers/solution-overview-c22-740196.html</a>. Acesso em: 15 dez. 2026.</p>
+<p>CISCO SYSTEMS. <strong>Cisco MDS 9000 Series Interfaces Configuration Guide, Release 9.x</strong>: configuring N Port Virtualization. San Jose: Cisco, 2024. Disponível em: <a href="https://www.cisco.com/c/en/us/td/docs/dcn/mds9000/sw/9x/configuration/interfaces/cisco-mds-9000-nx-os-interfaces-configuration-guide-9x/configuring_npv.html">https://www.cisco.com/c/en/us/td/docs/dcn/mds9000/sw/9x/configuration/interfaces/cisco-mds-9000-nx-os-interfaces-configuration-guide-9x/configuring_npv.html</a>. Acesso em: 15 dez. 2026.</p>
+<p>FIBRE CHANNEL INDUSTRY ASSOCIATION (FCIA). <strong>FCIA draft speedmap V24</strong>: T11-2023-00239-v000. [<em>S. l.</em>]: FCIA, 2023. Disponível em: <a href="https://fibrechannel.org/wp-content/uploads/2023/07/FCIA-Speedmap-V24-July-2023.pdf">https://fibrechannel.org/wp-content/uploads/2023/07/FCIA-Speedmap-V24-July-2023.pdf</a>. Acesso em: 15 dez. 2026.</p>
+<p>ORACLE. <strong>Oracle Storage Dual-Port 32 Gb Fibre Channel PCIe Low Profile HBA, QLogic</strong>: installation guide for HBA model 7335902: switch support. Austin: Oracle, [20–]. Disponível em: <a href="https://docs.oracle.com/en/networking/storage/host-bus-adapters/fc-pcie-host-bus-adapters/32g-fc-ql/installation-guide/switch-support.html">https://docs.oracle.com/en/networking/storage/host-bus-adapters/fc-pcie-host-bus-adapters/32g-fc-ql/installation-guide/switch-support.html</a>. Acesso em: 15 dez. 2026.</p>
+<p>TATE, Jon <em>et al.</em>. <strong>Introduction to storage area networks</strong>. 9. ed.. [<em>S. l.</em>]: IBM International Technical Support Organization, 2017. (Redbooks SG24-5470-08). Disponível em: <a href="https://www.redbooks.ibm.com/redbooks/pdfs/sg245470.pdf">https://www.redbooks.ibm.com/redbooks/pdfs/sg245470.pdf</a>. Acesso em: 15 dez. 2026.</p>
+<p>THE LINUX KERNEL DOCUMENTATION. <strong>SCSI FC transport</strong>. [<em>S. l.</em>]: kernel.org, 2026. Disponível em: <a href="https://docs.kernel.org/scsi/scsi_fc_transport.html">https://docs.kernel.org/scsi/scsi_fc_transport.html</a>. Acesso em: 15 dez. 2026.</p>
+</div>
+</div>
+<p class="fim">Dúvidas e comentários: <a href="https://cod3x.net/fibre-channel-san/#comments">no post original</a>.</p>
+</article>
+</main>
+<footer class="rodape">Hélio Andrade · Publicado originalmente em <a href="https://cod3x.net/">cod3x.net</a></footer>
+</body>
+</html>
