@@ -12,7 +12,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{out
 .marca{font:400 30px/1.2 VT323,monospace;color:var(--title);text-decoration:none;white-space:nowrap}
 .topo nav{display:flex;align-items:center;gap:22px;font:400 14px/1.4 var(--mono)}
 .topo nav a{color:var(--muted2);text-decoration:none}.topo nav a:hover{color:var(--cor)}
-#tema{min-height:34px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--muted2);font:inherit;cursor:pointer}#tema:hover{color:var(--cor)}
+#tema{display:grid;place-items:center;width:40px;height:40px;margin-left:-8px;padding:0;border:0;border-radius:8px;background:none;color:var(--title);cursor:pointer;transition:background-color .15s}#tema:hover{background:color-mix(in srgb,var(--title) 10%,transparent)}#tema:focus-visible{outline-offset:0;border-radius:8px}
+#tema svg{width:19px;height:19px}#tema .lua,:root[data-tema=claro] #tema .sol{display:none}:root[data-tema=claro] #tema .lua{display:block}
 main{max-width:760px;margin:0 auto;padding:44px 20px 40px}
 h1{margin:0 0 14px;font:400 50px/1.05 VT323,monospace;color:var(--title);text-wrap:balance}
 .dados{margin:0 0 28px;font:400 14px/1.6 var(--mono);color:var(--muted)}

@@ -1,6 +1,6 @@
 (function () {
   var raiz = document.documentElement, bt = document.getElementById('tema');
-  function rotulo() { bt.textContent = raiz.dataset.tema === 'claro' ? 'Tema escuro' : 'Tema claro'; }
+  function rotulo() { bt.title = raiz.dataset.tema === 'claro' ? 'Tema escuro' : 'Tema claro'; bt.setAttribute('aria-label', bt.title); }
   bt.addEventListener('click', function () {
     var claro = raiz.dataset.tema !== 'claro';
     if (claro) raiz.dataset.tema = 'claro'; else delete raiz.dataset.tema;
